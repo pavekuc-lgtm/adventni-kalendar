@@ -21,6 +21,9 @@ create table if not exists family (
   role      text not null check (role in ('child', 'dana', 'tester')),
   test_date date                              -- tester only: "pretend today is…"
 );
+-- Tester only: see the calendar as a child ('child') or as Dana ('dana').
+alter table family add column if not exists test_view text not null default 'child'
+  check (test_view in ('child', 'dana'));
 
 -- One row = one window of one person. Children (and the tester) have an
 -- amount; Dana's rows have none, her windows show a wish instead.
@@ -87,6 +90,12 @@ language sql stable as $$
   select case when m.role = 'tester' and m.test_date is not null
               then m.test_date
               else (now() at time zone 'Europe/Prague')::date end;
+$$;
+
+-- The role the page should show: the tester can look at it as Dana.
+create or replace function view_role(m family) returns text
+language sql stable as $$
+  select case when m.role = 'tester' and m.test_view = 'dana' then 'dana' else m.role end;
 $$;
 
 -- Which window number is "today"? null outside 1–31 December 2026.
@@ -198,7 +207,9 @@ begin
   return json_build_object(
     'name',      m.name,
     'vocative',  m.vocative,
-    'role',      m.role,
+    'role',      view_role(m),
+    'tester',    m.role = 'tester',
+    'test_view', m.test_view,
     'today',     today,
     'today_day', d,
     'test_date', m.test_date,
@@ -208,7 +219,7 @@ begin
                      'day',    w.day,
                      'opened', w.opened_at is not null,
                      'amount', case when w.opened_at is not null then w.amount end,
-                     'wish',   case when w.opened_at is not null and m.role = 'dana'
+                     'wish',   case when w.opened_at is not null and view_role(m) = 'dana'
                                     then (select text from wishes where day = w.day) end
                    ) order by w.day), '[]'::json)
                    from windows w where w.email = m.email),
@@ -241,7 +252,7 @@ begin
   return json_build_object(
     'day',    w.day,
     'amount', w.amount,
-    'wish',   case when m.role = 'dana' then (select text from wishes where day = w.day) end,
+    'wish',   case when view_role(m) = 'dana' then (select text from wishes where day = w.day) end,
     'total',  (select coalesce(sum(amount), 0) from windows
                 where email = m.email and opened_at is not null)
   );
@@ -254,6 +265,15 @@ declare m family := me();
 begin
   if m.role <> 'tester' then raise exception 'only_tester'; end if;
   update family set test_date = p_date where email = m.email;
+end $$;
+
+-- Tester only: look at the calendar as a child or as Dana.
+create or replace function set_test_view(p_view text) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare m family := me();
+begin
+  if m.role <> 'tester' then raise exception 'only_tester'; end if;
+  update family set test_view = p_view where email = m.email;
 end $$;
 
 -- Tester only: close all of your own windows again.
@@ -282,9 +302,9 @@ end $$;
 
 -- Who may call what: the page's functions only for signed-in users,
 -- the helpers and the draw for nobody on the web.
-revoke execute on function me(), today_for(family), day_for(date), draw_one_plan(),
+revoke execute on function me(), today_for(family), view_role(family), day_for(date), draw_one_plan(),
   draw_prizes(boolean), only_family_signup(), get_state(), open_window(int),
-  set_test_date(date), reset_my_windows(), overview()
+  set_test_date(date), set_test_view(text), reset_my_windows(), overview()
   from public, anon, authenticated;
 grant execute on function get_state(), open_window(int), set_test_date(date),
-  reset_my_windows(), overview() to authenticated;
+  set_test_view(text), reset_my_windows(), overview() to authenticated;
