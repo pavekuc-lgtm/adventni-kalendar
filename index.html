@@ -16,17 +16,19 @@
 <body class="theme-standard">
   <!-- Falling snow / frost sparkles are drawn into this layer (effects.js). -->
   <div class="sky" id="sky" aria-hidden="true"></div>
+  <!-- Icicles along the top edge, only in the frost look. -->
+  <div class="icicles" id="icicles" aria-hidden="true"></div>
 
   <div class="app">
     <header class="header">
       <div class="title">
-        <h1>Adventní kalendář</h1>
+        <h1 id="title">Adventní kalendář 2026</h1>
         <p class="hello" id="hello">Prosinec 2026</p>
       </div>
       <div class="corner">
         <!-- Children's running total. Hidden for Dana and before sign-in. -->
         <div class="total" id="total" hidden>
-          <span class="total-label">Mám celkem</span>
+          <span class="total-label">Obdržím od Táty celkem</span>
           <span class="total-amount" id="total-amount">0 Kč</span>
         </div>
         <div class="account" id="account"></div>
@@ -35,7 +37,6 @@
 
     <!-- Greeting for special days, or "opens on 1 December" notes. -->
     <p class="banner" id="banner" hidden></p>
-    <p class="weather" id="weather"></p>
 
     <!-- The 31 windows. app.js fills this in. -->
     <main class="grid" id="grid"></main>

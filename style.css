@@ -51,7 +51,7 @@ button { font: inherit; cursor: pointer; }
 .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 h1 {
   font-family: "Mountains of Christmas", "Outfit", cursive;
-  font-size: clamp(30px, 5vw, 52px);
+  font-size: clamp(26px, 4vw, 44px);
   margin: 0;
   line-height: 1;
   color: var(--gold);
@@ -78,14 +78,38 @@ h1 {
   color: var(--ink); font-weight: 700; font-size: 18px;
 }
 .banner {
-  margin: 14px 0 0;
+  margin: 14px 0 6px;
   padding: 10px 16px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.14);
   border: 1px dashed rgba(255, 255, 255, 0.4);
   font-size: clamp(15px, 2vw, 18px);
 }
-.weather { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: var(--muted); }
+/* Icicles (frost look only). */
+.icicles {
+  position: fixed; top: 0; left: 0; right: 0; height: 0;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  pointer-events: none; z-index: 4;
+}
+.icicle {
+  position: relative; display: block;
+  background: linear-gradient(90deg, rgba(255,255,255,.95), rgba(190,230,255,.85) 45%, rgba(120,190,230,.7));
+  clip-path: polygon(0 0, 100% 0, 55% 100%, 45% 100%);
+  filter: drop-shadow(0 2px 2px rgba(0, 40, 80, 0.3));
+}
+.icicle i {
+  position: absolute; left: 50%; top: 100%; width: 4px; height: 6px; margin-left: -2px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: rgba(220, 245, 255, 0.95);
+  animation: drip 6s ease-in infinite;
+  opacity: 0;
+}
+@keyframes drip {
+  0%, 70% { transform: translateY(-6px); opacity: 0; }
+  75% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(60px); opacity: 0; }
+}
+.theme-frost .app { padding-top: 54px; }
 
 /* ───── The grid of windows ─────
    Sized so all 31 windows fit on one screen: --cols across, --rows down. */
@@ -292,7 +316,7 @@ h1 {
 
 /* Phones: a more compact header. */
 @media (max-width: 500px) {
-  h1 { font-size: 28px; }
+  h1 { font-size: 22px; }
   .hello { font-size: 14px; }
   .total { padding: 4px 10px; }
   .total-amount { font-size: 18px; }
@@ -302,5 +326,5 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flake, .sparkle, .door.ready .front { animation: none; }
+  .flake, .sparkle, .icicle i, .door.ready .front { animation: none; }
 }
