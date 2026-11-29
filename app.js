@@ -131,7 +131,8 @@ function renderAccount() {
     box.innerHTML = `<button class="cta small-cta" id="open-login">Přihlásit</button>`;
     document.getElementById("open-login").addEventListener("click", () => loginDialog.showModal());
   }
-  document.getElementById("tester-button").hidden = !(state && state.tester);
+  // "tester" comes from the newer database functions; "role" covers an older database.
+  document.getElementById("tester-button").hidden = !(state && (state.tester || state.role === "tester"));
 }
 
 function renderAll() {
@@ -290,7 +291,7 @@ function themeOverride() {
   try { return localStorage.getItem("theme-override") || "auto"; } catch { return "auto"; }
 }
 function applyCurrentTheme() {
-  const override = state && state.tester ? themeOverride() : "auto";
+  const override = state && (state.tester || state.role === "tester") ? themeOverride() : "auto";
   applyTheme(override === "auto" ? weather.theme : override);
 }
 
