@@ -241,7 +241,7 @@ async function refresh() {
   if (user) {
     const { data, error } = await rpc("get_state");
     if (error) toast(error, true);
-    else state = data;
+    else { state = data; rememberWelcomeSeen(); }
   }
   renderAll();
 }
@@ -346,6 +346,16 @@ themeSelect.addEventListener("change", () => {
 // ───── 6. Welcome note for visitors who are not signed in ─────
 
 const welcomeDialog = document.getElementById("welcome");
+
+// Once someone has signed in on this device, the welcome note never shows here again,
+// not even after signing out. (It's remembered in the browser, not the database:
+// before sign-in the page can't know who is looking.)
+function welcomeSeen() {
+  try { return localStorage.getItem("welcome-seen") === "1"; } catch { return false; }
+}
+function rememberWelcomeSeen() {
+  try { localStorage.setItem("welcome-seen", "1"); } catch {}
+}
 document.getElementById("welcome-close").addEventListener("click", () => welcomeDialog.close());
 document.getElementById("welcome-login").addEventListener("click", () => {
   welcomeDialog.close();
@@ -359,7 +369,7 @@ refresh().then(() => {
   applyCurrentTheme();
   // Opening a sign-in link signs you in a moment later, so only greet
   // visitors who are still signed out after the first check.
-  if (!user && !location.hash.includes("access_token")) welcomeDialog.showModal();
+  if (!user && !welcomeSeen() && !location.hash.includes("access_token")) welcomeDialog.showModal();
 });
 pragueWeather().then(result => { weather = result; applyCurrentTheme(); });
 if (!db) toast("Nepodařilo se načíst databázi. Je zapnutý internet?", true);
