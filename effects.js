@@ -4,11 +4,6 @@
 // Open-Meteo is free and needs no account. Weather codes 71–77 and 85–86 mean snow.
 const PRAGUE = { lat: 50.08, lon: 14.42 };
 const SNOW_CODES = [71, 73, 75, 77, 85, 86];
-const THEME_TEXT = {
-  snow:     "❄️ V Praze právě sněží",
-  frost:    "🥶 V Praze pořádně mrzne",
-  standard: "",
-};
 
 async function pragueWeather() {
   try {
@@ -25,14 +20,33 @@ async function pragueWeather() {
   }
 }
 
-function applyTheme(theme, temperature) {
+// The weather only picks the colours; temperature and weather are not shown.
+function applyTheme(theme) {
   document.body.className = "theme-" + theme;
-  const parts = [];
-  if (temperature !== null && temperature !== undefined) parts.push(`Praha ${temperature} °C`);
-  if (THEME_TEXT[theme]) parts.push(THEME_TEXT[theme]);
-  document.getElementById("weather").textContent = parts.join(" · ");
   drawSky(theme);
+  drawIcicles(theme === "frost");
 }
+
+// A row of icicles of different lengths hanging from the top of the screen.
+function drawIcicles(show) {
+  const row = document.getElementById("icicles");
+  row.innerHTML = "";
+  if (!show) return;
+  const count = Math.ceil(window.innerWidth / 28);
+  for (let i = 0; i < count; i++) {
+    const icicle = document.createElement("span");
+    icicle.className = "icicle";
+    icicle.style.height = 14 + Math.random() * (i % 3 === 0 ? 32 : 18) + "px";
+    icicle.style.width = 10 + Math.random() * 12 + "px";
+    if (Math.random() < 0.5) {               // some of them drip
+      const drop = document.createElement("i");
+      drop.style.animationDelay = Math.random() * 6 + "s";
+      icicle.appendChild(drop);
+    }
+    row.appendChild(icicle);
+  }
+}
+window.addEventListener("resize", () => drawIcicles(document.body.classList.contains("theme-frost")));
 
 // Snowflakes (snow), glittering ice crystals (frost) or a few gentle flakes (standard).
 function drawSky(theme) {

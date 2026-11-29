@@ -63,7 +63,22 @@ function renderGrid() {
   });
 }
 
+// Each person gets their own calendar name, in the heading and the browser tab.
+const TITLES = {
+  Michal: "Michalův adventní kalendář 2026",
+  Ondra:  "Ondrův adventní kalendář 2026",
+  Andy:   "Andy adventní kalendář 2026",
+  Dana:   "Danušky adventní kalendář 2026",
+  Pavel:  "Pavlův testovací adventní kalendář 2026",
+};
+function renderTitle() {
+  const title = (state && TITLES[state.name]) || "Adventní kalendář 2026";
+  document.getElementById("title").textContent = title;
+  document.title = title;
+}
+
 function renderTop() {
+  renderTitle();
   const hello = document.getElementById("hello");
   const banner = document.getElementById("banner");
   const total = document.getElementById("total");
@@ -195,7 +210,7 @@ function showFinale() {
   } else {
     document.getElementById("finale-top").textContent = "Tvoje výhra z adventního kalendáře";
     amount.classList.remove("words");
-    document.getElementById("finale-bottom").textContent = "Veselé Vánoce a šťastný nový rok 2027! 🎄";
+    document.getElementById("finale-bottom").textContent = "Hezký Silvestr a šťastný nový rok 2027! 🎆";
     countUp(amount, 0, state.total, 2200);
   }
   finale.hidden = false;
@@ -274,7 +289,7 @@ function themeOverride() {
 }
 function applyCurrentTheme() {
   const override = state && state.role === "tester" ? themeOverride() : "auto";
-  applyTheme(override === "auto" ? weather.theme : override, weather.temperature);
+  applyTheme(override === "auto" ? weather.theme : override);
 }
 
 async function loadOverview() {
