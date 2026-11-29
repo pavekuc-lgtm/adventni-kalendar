@@ -86,7 +86,27 @@ h1 {
   font-size: clamp(15px, 2vw, 18px);
 }
 /* Snow on the ground and a snowman (snow look only). They sit behind the doors. */
-.snow-ground, .snowman { display: none; }
+.snow-ground, .snowman, .xmas-tree { display: none; }
+
+/* Decorated tree left of the calendar (standard look only). */
+.theme-standard .xmas-tree {
+  display: block;
+  position: fixed; z-index: 0; pointer-events: none;
+  --grid-w: min(100vw - 32px, (100dvh - 200px) / 8 * 5);
+  width: min(180px, calc((100vw - var(--grid-w)) / 2 - 8px));
+  height: auto;
+  left: 4px; bottom: 12px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+}
+.tree-star { transform-origin: 70px 28px; animation: star-glow 2.4s ease-in-out infinite; }
+.baubles circle { animation: twinkle-bauble 3s ease-in-out infinite; }
+.baubles circle:nth-child(3n)   { animation-delay: -1s; }
+.baubles circle:nth-child(3n+1) { animation-delay: -2s; }
+@keyframes star-glow {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(255, 216, 77, 0.6)); transform: scale(1); }
+  50%      { filter: drop-shadow(0 0 12px rgba(255, 230, 120, 1)); transform: scale(1.08); }
+}
+@keyframes twinkle-bauble { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
 .theme-snow .snow-ground {
   display: block;
   position: fixed; left: 0; right: 0; bottom: 0; height: clamp(50px, 9vh, 100px);
@@ -106,10 +126,10 @@ h1 {
   filter: drop-shadow(2px 4px 6px rgba(0, 0, 0, 0.3));
 }
 @media (min-width: 900px) and (orientation: landscape) {
-  .theme-snow .snowman { --grid-w: min(1168px, (100dvh - 200px) / 5 * 8); }
+  .theme-snow .snowman, .theme-standard .xmas-tree { --grid-w: min(1168px, (100dvh - 200px) / 5 * 8); }
 }
 /* Phones have no room beside the calendar, so the snowman stays home. */
-@media (max-width: 500px) { .theme-snow .snowman { display: none; } }
+@media (max-width: 500px) { .theme-snow .snowman, .theme-standard .xmas-tree { display: none; } }
 .theme-snow .app { padding-bottom: clamp(60px, 10vh, 110px); }
 
 /* Icicles (frost look only). */
@@ -353,5 +373,5 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flake, .sparkle, .icicle i, .door.ready .front { animation: none; }
+  .flake, .sparkle, .icicle i, .tree-star, .baubles circle, .door.ready .front { animation: none; }
 }
