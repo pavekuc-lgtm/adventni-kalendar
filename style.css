@@ -196,7 +196,17 @@ h1 {
 }
 .won { font-weight: 700; color: var(--gold); font-size: clamp(13px, 2.2vw, 22px); padding: 2px; }
 .big .won { font-size: clamp(20px, 4vw, 38px); }
-.heart { font-size: clamp(22px, 4vw, 40px); }
+/* Dana's symbols: emoji turned gold with a filter, with a soft golden glow. */
+.gold-symbol {
+  display: inline-block;
+  font-size: clamp(32px, 6.5vw, 60px);
+  line-height: 1;
+  filter: grayscale(1) sepia(1) saturate(3.2) brightness(1.18) contrast(1.05)
+          drop-shadow(0 0 6px rgba(255, 210, 90, 0.55));
+}
+.big .gold-symbol { font-size: clamp(60px, 13vw, 120px); }
+.reveal-symbol { margin: 8px 0 0; }
+.reveal-symbol .gold-symbol { font-size: 64px; }
 
 /* The door itself swings open on its left hinge. */
 .front {

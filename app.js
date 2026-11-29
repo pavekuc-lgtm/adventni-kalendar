@@ -40,10 +40,19 @@ function statusOf(day) {
   return "locked";
 }
 
+// Dana's windows: a different golden winter / Advent / Christmas / New Year symbol every day.
+const DANA_SYMBOLS = {
+  1: "🕯️", 2: "❄️", 3: "🔔", 4: "🌿", 5: "👼", 6: "🍪", 7: "⛸️", 8: "☕",
+  9: "🧣", 10: "📖", 11: "🦌", 12: "🍊", 13: "🌟", 14: "🧤", 15: "☃️", 16: "🍬",
+  17: "🎁", 18: "🌰", 19: "🎀", 20: "🕊️", 21: "🌙", 22: "🛷", 23: "🎂", 24: "🎄",
+  25: "⭐", 26: "🎶", 27: "🧸", 28: "🍷", 29: "🧁", 30: "🕰️", 31: "🎆",
+};
+function danaSymbol(day) { return `<span class="gold-symbol">${DANA_SYMBOLS[day]}</span>`; }
+
 function insideOf(day) {
   const w = state && state.windows[day - 1];
   if (!w || !w.opened) return "";
-  return state.role === "dana" ? `<span class="heart">💌</span>` : `<span class="won">${kc(w.amount)}</span>`;
+  return state.role === "dana" ? danaSymbol(day) : `<span class="won">${kc(w.amount)}</span>`;
 }
 
 function renderGrid() {
@@ -188,7 +197,7 @@ function showReveal(day, fresh) {
   document.getElementById("reveal-day").textContent = `Okénko ${day}`;
   const body = document.getElementById("reveal-body");
   if (state.role === "dana") {
-    body.innerHTML = `<p class="wish">${escapeHtml(w.wish || "")}</p>`;
+    body.innerHTML = `<p class="reveal-symbol">${danaSymbol(day)}</p><p class="wish">${escapeHtml(w.wish || "")}</p>`;
   } else {
     body.innerHTML = `
       <p class="reveal-label">${fresh ? "Dnes získáváš" : "V tomhle okénku bylo"}</p>
