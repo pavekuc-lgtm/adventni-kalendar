@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- index.html — the structure of the page: what's on it. -->
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#7a1420">
+  <title>Adventní kalendář 2026</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-standard">
+  <!-- Falling snow / frost sparkles are drawn into this layer (effects.js). -->
+  <div class="sky" id="sky" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="header">
+      <div class="title">
+        <h1>Adventní kalendář</h1>
+        <p class="hello" id="hello">Prosinec 2026</p>
+      </div>
+      <div class="corner">
+        <!-- Children's running total. Hidden for Dana and before sign-in. -->
+        <div class="total" id="total" hidden>
+          <span class="total-label">Mám celkem</span>
+          <span class="total-amount" id="total-amount">0 Kč</span>
+        </div>
+        <div class="account" id="account"></div>
+      </div>
+    </header>
+
+    <!-- Greeting for special days, or "opens on 1 December" notes. -->
+    <p class="banner" id="banner" hidden></p>
+    <p class="weather" id="weather"></p>
+
+    <!-- The 31 windows. app.js fills this in. -->
+    <main class="grid" id="grid"></main>
+  </div>
+
+  <!-- Tester-only button and panel. -->
+  <button class="tester-button" id="tester-button" hidden title="Testování">🛠</button>
+  <dialog id="tester" class="panel">
+    <h3>Testování</h3>
+    <p class="small">Změny se týkají jen tvého účtu. Děti a Dana nic nepoznají.</p>
+    <label>Předstírat datum
+      <input type="date" id="test-date" min="2026-11-25" max="2027-01-05">
+    </label>
+    <div class="row">
+      <button class="cta" id="test-date-set">Nastavit</button>
+      <button class="ghost" id="test-date-clear">Skutečné datum</button>
+    </div>
+    <label>Vzhled
+      <select id="test-theme">
+        <option value="auto">Podle počasí v Praze</option>
+        <option value="standard">Standardní</option>
+        <option value="frost">Hodně mrzne</option>
+        <option value="snow">Sněží</option>
+      </select>
+    </label>
+    <div class="row">
+      <button class="ghost" id="test-reset">Zavřít všechna moje okénka</button>
+      <button class="ghost" id="test-finale">Přehrát finále</button>
+    </div>
+    <h4>Přehled rodiny</h4>
+    <table class="overview" id="overview"></table>
+    <div class="row end"><button class="cta" id="tester-close">Hotovo</button></div>
+  </dialog>
+
+  <!-- What's behind a window: amount or wish. -->
+  <dialog id="reveal" class="panel reveal">
+    <p class="reveal-day" id="reveal-day"></p>
+    <div class="reveal-body" id="reveal-body"></div>
+    <div class="row end"><button class="cta" id="reveal-close">Super!</button></div>
+  </dialog>
+
+  <!-- The big finale after window 31. -->
+  <div class="finale" id="finale" hidden>
+    <div class="finale-inner">
+      <p class="finale-top" id="finale-top"></p>
+      <p class="finale-amount" id="finale-amount"></p>
+      <p class="finale-bottom" id="finale-bottom"></p>
+      <button class="cta" id="finale-close">Zavřít</button>
+    </div>
+  </div>
+
+  <!-- Sign-in window. -->
+  <dialog id="login" class="panel">
+    <form id="login-form">
+      <h3>Přihlášení</h3>
+      <p class="small">Zadej svůj e-mail a pošleme ti odkaz pro přihlášení.</p>
+      <input type="email" id="login-email" placeholder="tvuj@email.cz" required autocomplete="email">
+      <input type="password" id="login-password" placeholder="heslo" hidden autocomplete="current-password">
+      <p class="login-msg" id="login-msg"></p>
+      <div class="row">
+        <button type="button" class="link" id="login-mode">Mám heslo</button>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" id="login-close">Zavřít</button>
+        <button type="submit" class="cta" id="login-submit">Poslat odkaz</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="db.js"></script>
+  <script src="effects.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

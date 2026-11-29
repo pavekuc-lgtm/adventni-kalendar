@@ -1,0 +1,326 @@
+// app.js — the logic: drawing the calendar and opening windows.
+
+// The windows are scattered like in a paper calendar. Same order for everyone.
+const ORDER = [17, 5, 23, 1, 12, 29, 8, 20, 3, 26, 14, 31, 10, 6, 19, 27,
+               2, 15, 24, 9, 30, 13, 4, 21, 11, 28, 7, 18, 25, 16, 22];
+// These three get a bigger door (2×2). 28 small + 3 big = 40 squares,
+// which fills 5×8 (iPad upright, iPhone) and 8×5 (iPad sideways) exactly.
+const BIG_DAYS = [1, 24, 31];
+
+let user = null;    // who is signed in (Supabase user), or null
+let state = null;   // what get_state() returned: name, role, today, windows…
+
+const grid = document.getElementById("grid");
+const loginDialog = document.getElementById("login");
+const revealDialog = document.getElementById("reveal");
+const testerDialog = document.getElementById("tester");
+
+// Short message at the bottom of the screen.
+function toast(message, isError = false) {
+  const box = document.getElementById("toast");
+  box.textContent = message;
+  box.classList.toggle("error", isError);
+  box.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove("show"), isError ? 6000 : 3500);
+}
+
+const MONTH_DATE = new Intl.DateTimeFormat("cs-CZ", { day: "numeric", month: "long" });
+function czDate(isoDate) { return MONTH_DATE.format(new Date(isoDate + "T12:00:00")); }
+function isChildLike() { return state && state.role !== "dana"; }
+
+// ───── 1. Drawing the calendar ─────
+
+// What a window is right now: "open", "ready" (may be opened) or "locked".
+function statusOf(day) {
+  if (!state) return "locked";
+  const w = state.windows[day - 1];
+  if (w && w.opened) return "open";
+  if (state.today_day && day <= state.today_day) return "ready";
+  return "locked";
+}
+
+function insideOf(day) {
+  const w = state && state.windows[day - 1];
+  if (!w || !w.opened) return "";
+  return state.role === "dana" ? `<span class="heart">💌</span>` : `<span class="won">${kc(w.amount)}</span>`;
+}
+
+function renderGrid() {
+  grid.innerHTML = "";
+  ORDER.forEach((day, i) => {
+    const door = document.createElement("button");
+    const status = statusOf(day);
+    door.className = `door c${i % 6} ${status}` + (BIG_DAYS.includes(day) ? " big" : "") +
+                     (state && day === state.today_day ? " today" : "");
+    door.dataset.day = day;
+    door.setAttribute("aria-label", `Okénko ${day}`);
+    door.innerHTML = `
+      <span class="inside">${insideOf(day)}</span>
+      <span class="front"><span class="num">${day}</span>${status === "locked" ? '<span class="lock">🔒</span>' : ""}</span>`;
+    door.addEventListener("click", () => tapDoor(door, day));
+    grid.appendChild(door);
+  });
+}
+
+function renderTop() {
+  const hello = document.getElementById("hello");
+  const banner = document.getElementById("banner");
+  const total = document.getElementById("total");
+  banner.hidden = true;
+
+  if (!user || !state) {
+    hello.textContent = "Prosinec 2026";
+    total.hidden = true;
+    banner.textContent = "Přihlas se a otevři svoje okénko. 🎁";
+    banner.hidden = false;
+    return;
+  }
+
+  hello.textContent = `Ahoj ${state.vocative}! Dnes je ${czDate(state.today)}.` +
+                      (state.test_date ? " (testovací datum)" : "");
+  total.hidden = !isChildLike();
+  document.getElementById("total-amount").textContent = kc(state.total);
+
+  const today = state.today;
+  let text = "";
+  if (today < "2026-12-01") {
+    const days = Math.round((new Date("2026-12-01T12:00:00") - new Date(today + "T12:00:00")) / 86400000);
+    text = `Okénka se začnou otevírat 1. prosince. ${days === 1 ? "Už zítra!" : `Ještě ${days} ${days < 5 ? "dny" : "dní"}.`}`;
+  } else if (today > "2026-12-31") {
+    text = "Adventní kalendář pro letošek skončil. Šťastný nový rok 2027! 🎆";
+  } else {
+    const missed = ORDER.filter(d => d < state.today_day && statusOf(d) === "ready").length;
+    text = state.special || "";
+    if (missed > 0) {
+      const note = missed === 1 ? "Čeká na tebe i jedno starší okénko." :
+                   missed < 5 ? `Čekají na tebe i ${missed} starší okénka.` :
+                                `Čeká na tebe i ${missed} starších okének.`;
+      text = text ? `${text} ${note}` : note;
+    }
+  }
+  if (text) { banner.textContent = text; banner.hidden = false; }
+}
+
+function renderAccount() {
+  const box = document.getElementById("account");
+  if (user) {
+    const initial = (state ? state.name : user.email)[0].toUpperCase();
+    box.innerHTML = `<button class="avatar" id="logout" title="Odhlásit (${user.email})">${initial}</button>`;
+    document.getElementById("logout").addEventListener("click", async () => {
+      if (confirm("Odhlásit se?")) await logout();
+    });
+  } else {
+    box.innerHTML = `<button class="cta small-cta" id="open-login">Přihlásit</button>`;
+    document.getElementById("open-login").addEventListener("click", () => loginDialog.showModal());
+  }
+  document.getElementById("tester-button").hidden = !(state && state.role === "tester");
+}
+
+function renderAll() {
+  renderTop();
+  renderGrid();
+  renderAccount();
+}
+
+// ───── 2. Opening a window ─────
+
+async function tapDoor(door, day) {
+  unlockAudio();   // iPads only allow sound after a tap
+
+  if (!user) { loginDialog.showModal(); return; }
+  if (!state) return;
+
+  const status = statusOf(day);
+  if (status === "locked") {
+    door.classList.remove("shake"); void door.offsetWidth; door.classList.add("shake");
+    if (state.today < "2026-12-01") toast(`Trpělivost! Okénko ${day} se otevře ${day}. prosince.`);
+    else if (state.today > "2026-12-31") toast("Kalendář už skončil, okénka jsou zavřená.");
+    else toast(`Okénko ${day} se otevře ${day}. prosince.`);
+    return;
+  }
+  if (status === "open") { showReveal(day, false); return; }
+
+  // Ready: ask the database (it checks the date), then swing the door open.
+  door.classList.add("busy");
+  const { data, error } = await rpc("open_window", { p_day: day });
+  door.classList.remove("busy");
+  if (error) { toast(error, true); return; }
+
+  const before = state.total;
+  state.windows[day - 1] = { day, opened: true, amount: data.amount, wish: data.wish };
+  state.total = data.total;
+
+  door.querySelector(".inside").innerHTML = insideOf(day);
+  door.querySelector(".lock")?.remove();
+  door.classList.remove("ready");
+  door.classList.add("open", "opening");
+  playDing();
+
+  setTimeout(() => {
+    if (isChildLike()) countUp(document.getElementById("total-amount"), before, state.total);
+    renderTop();
+    if (day === 31) showFinale();
+    else showReveal(day, true);
+  }, 750);
+}
+
+function showReveal(day, fresh) {
+  const w = state.windows[day - 1];
+  document.getElementById("reveal-day").textContent = `Okénko ${day}`;
+  const body = document.getElementById("reveal-body");
+  if (state.role === "dana") {
+    body.innerHTML = `<p class="wish">${escapeHtml(w.wish || "")}</p>`;
+  } else {
+    body.innerHTML = `
+      <p class="reveal-label">${fresh ? "Dnes získáváš" : "V tomhle okénku bylo"}</p>
+      <p class="reveal-amount ${w.amount >= 250 ? "jackpot" : ""}">${kc(w.amount)}</p>
+      <p class="reveal-total">Celkem máš ${kc(state.total)}</p>
+      ${w.amount === 500 ? '<p class="reveal-note">Hlavní výhra! 🎉</p>' : ""}
+      ${w.amount === 1 ? '<p class="reveal-note">Aspoň korunka do prasátka 🐷</p>' : ""}`;
+  }
+  revealDialog.showModal();
+  if (fresh && w.amount >= 250) confetti(revealDialog, 50);
+}
+
+function showFinale() {
+  const finale = document.getElementById("finale");
+  const amount = document.getElementById("finale-amount");
+  finale.querySelectorAll(".confetti").forEach(c => c.remove());
+  if (state.role === "dana") {
+    document.getElementById("finale-top").textContent = state.windows[30]?.wish || "Poslední okénko";
+    amount.textContent = "Děkujeme, že jsi.";
+    amount.classList.add("words");
+    document.getElementById("finale-bottom").textContent = "Tvoje rodina ❤️";
+  } else {
+    document.getElementById("finale-top").textContent = "Tvoje výhra z adventního kalendáře";
+    amount.classList.remove("words");
+    document.getElementById("finale-bottom").textContent = "Veselé Vánoce a šťastný nový rok 2027! 🎄";
+    countUp(amount, 0, state.total, 2200);
+  }
+  finale.hidden = false;
+  playJingle();
+  confetti(finale, 120);
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+
+document.getElementById("reveal-close").addEventListener("click", () => {
+  revealDialog.close();
+  revealDialog.querySelectorAll(".confetti").forEach(c => c.remove());
+});
+document.getElementById("finale-close").addEventListener("click", () => {
+  document.getElementById("finale").hidden = true;
+});
+
+// ───── 3. Loading who you are and your windows ─────
+
+async function refresh() {
+  user = await getUser();
+  state = null;
+  if (user) {
+    const { data, error } = await rpc("get_state");
+    if (error) toast(error, true);
+    else state = data;
+  }
+  renderAll();
+}
+
+// Coming back to the iPad the next morning: reload, a new window may be ready.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && user) refresh();
+});
+
+if (db) {
+  db.auth.onAuthStateChange(() => setTimeout(refresh, 0));
+}
+
+// ───── 4. Signing in ─────
+
+let passwordMode = false;
+document.getElementById("login-mode").addEventListener("click", () => {
+  passwordMode = !passwordMode;
+  document.getElementById("login-password").hidden = !passwordMode;
+  document.getElementById("login-password").required = passwordMode;
+  document.getElementById("login-mode").textContent = passwordMode ? "Poslat odkaz e-mailem" : "Mám heslo";
+  document.getElementById("login-submit").textContent = passwordMode ? "Přihlásit" : "Poslat odkaz";
+  document.getElementById("login-msg").textContent = "";
+});
+document.getElementById("login-close").addEventListener("click", () => loginDialog.close());
+document.getElementById("login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const message = document.getElementById("login-msg");
+  const email = document.getElementById("login-email").value;
+  message.textContent = passwordMode ? "Přihlašuji…" : "Posílám…";
+  if (passwordMode) {
+    const error = await loginWithPassword(email, document.getElementById("login-password").value);
+    message.textContent = error || "";
+    if (!error) loginDialog.close();
+  } else {
+    const error = await sendLoginLink(email);
+    message.textContent = error || "Hotovo! Otevři e-mail na tomhle zařízení a klikni na odkaz.";
+  }
+});
+
+// ───── 5. Tester panel (Pavel only) ─────
+
+const themeSelect = document.getElementById("test-theme");
+let weather = { theme: "standard", temperature: null };
+
+function themeOverride() {
+  try { return localStorage.getItem("theme-override") || "auto"; } catch { return "auto"; }
+}
+function applyCurrentTheme() {
+  const override = state && state.role === "tester" ? themeOverride() : "auto";
+  applyTheme(override === "auto" ? weather.theme : override, weather.temperature);
+}
+
+async function loadOverview() {
+  const table = document.getElementById("overview");
+  const { data, error } = await rpc("overview");
+  if (error) { table.innerHTML = `<tr><td>${error}</td></tr>`; return; }
+  table.innerHTML = "<tr><th>Kdo</th><th>Otevřeno</th><th>Celkem</th></tr>" + data.map(row =>
+    `<tr><td>${row.name}${row.role === "tester" ? " (test)" : ""}</td><td>${row.opened} / 31</td>` +
+    `<td>${row.role === "dana" ? "–" : kc(row.total)}</td></tr>`).join("");
+}
+
+document.getElementById("tester-button").addEventListener("click", () => {
+  document.getElementById("test-date").value = state.test_date || state.today;
+  themeSelect.value = themeOverride();
+  loadOverview();
+  testerDialog.showModal();
+});
+document.getElementById("tester-close").addEventListener("click", () => testerDialog.close());
+
+document.getElementById("test-date-set").addEventListener("click", async () => {
+  const value = document.getElementById("test-date").value;
+  if (!value) return;
+  const { error } = await rpc("set_test_date", { p_date: value });
+  if (error) toast(error, true); else { await refresh(); toast(`Předstírám datum ${czDate(value)}.`); }
+});
+document.getElementById("test-date-clear").addEventListener("click", async () => {
+  const { error } = await rpc("set_test_date", { p_date: null });
+  if (error) toast(error, true); else { await refresh(); toast("Zpět na skutečné datum."); }
+});
+document.getElementById("test-reset").addEventListener("click", async () => {
+  if (!confirm("Zavřít všechna tvoje okénka? (Děti a Dany se to netýká.)")) return;
+  const { error } = await rpc("reset_my_windows");
+  if (error) toast(error, true); else { await refresh(); loadOverview(); toast("Tvoje okénka jsou zase zavřená."); }
+});
+document.getElementById("test-finale").addEventListener("click", () => {
+  testerDialog.close();
+  showFinale();
+});
+themeSelect.addEventListener("change", () => {
+  try { localStorage.setItem("theme-override", themeSelect.value); } catch {}
+  applyCurrentTheme();
+});
+
+// ───── 6. Start ─────
+
+renderAll();
+refresh().then(applyCurrentTheme);
+pragueWeather().then(result => { weather = result; applyCurrentTheme(); });
+if (!db) toast("Nepodařilo se načíst databázi. Je zapnutý internet?", true);
