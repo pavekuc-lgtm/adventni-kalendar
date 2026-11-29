@@ -72,7 +72,9 @@ const TITLES = {
   Pavel:  "Pavlův testovací adventní kalendář 2026",
 };
 function renderTitle() {
-  const title = (state && TITLES[state.name]) || "Adventní kalendář 2026";
+  // The tester looking as Dana sees Dana's title, so the test looks like the real thing.
+  const who = state && state.tester && state.test_view === "dana" ? "Dana" : state && state.name;
+  const title = TITLES[who] || "Adventní kalendář 2026";
   document.getElementById("title").textContent = title;
   document.title = title;
 }
@@ -129,7 +131,7 @@ function renderAccount() {
     box.innerHTML = `<button class="cta small-cta" id="open-login">Přihlásit</button>`;
     document.getElementById("open-login").addEventListener("click", () => loginDialog.showModal());
   }
-  document.getElementById("tester-button").hidden = !(state && state.role === "tester");
+  document.getElementById("tester-button").hidden = !(state && state.tester);
 }
 
 function renderAll() {
@@ -288,7 +290,7 @@ function themeOverride() {
   try { return localStorage.getItem("theme-override") || "auto"; } catch { return "auto"; }
 }
 function applyCurrentTheme() {
-  const override = state && state.role === "tester" ? themeOverride() : "auto";
+  const override = state && state.tester ? themeOverride() : "auto";
   applyTheme(override === "auto" ? weather.theme : override);
 }
 
@@ -304,6 +306,7 @@ async function loadOverview() {
 document.getElementById("tester-button").addEventListener("click", () => {
   document.getElementById("test-date").value = state.test_date || state.today;
   themeSelect.value = themeOverride();
+  document.getElementById("test-view").value = state.test_view || "child";
   loadOverview();
   testerDialog.showModal();
 });
@@ -328,14 +331,34 @@ document.getElementById("test-finale").addEventListener("click", () => {
   testerDialog.close();
   showFinale();
 });
+document.getElementById("test-view").addEventListener("change", async event => {
+  const { error } = await rpc("set_test_view", { p_view: event.target.value });
+  if (error) { toast(error, true); return; }
+  await refresh();
+  toast(event.target.value === "dana" ? "Teď vidíš kalendář jako Dana." : "Teď vidíš kalendář jako dítě.");
+});
 themeSelect.addEventListener("change", () => {
   try { localStorage.setItem("theme-override", themeSelect.value); } catch {}
   applyCurrentTheme();
 });
 
-// ───── 6. Start ─────
+// ───── 6. Welcome note for visitors who are not signed in ─────
+
+const welcomeDialog = document.getElementById("welcome");
+document.getElementById("welcome-close").addEventListener("click", () => welcomeDialog.close());
+document.getElementById("welcome-login").addEventListener("click", () => {
+  welcomeDialog.close();
+  loginDialog.showModal();
+});
+
+// ───── 7. Start ─────
 
 renderAll();
-refresh().then(applyCurrentTheme);
+refresh().then(() => {
+  applyCurrentTheme();
+  // Opening a sign-in link signs you in a moment later, so only greet
+  // visitors who are still signed out after the first check.
+  if (!user && !location.hash.includes("access_token")) welcomeDialog.showModal();
+});
 pragueWeather().then(result => { weather = result; applyCurrentTheme(); });
 if (!db) toast("Nepodařilo se načíst databázi. Je zapnutý internet?", true);

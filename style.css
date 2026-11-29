@@ -323,6 +323,12 @@ h1 {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
+.welcome { width: min(92vw, 520px); }
+.welcome-tree { font-size: 44px; text-align: center; margin: 0; }
+.welcome h3 { text-align: center; }
+.welcome p, .welcome li { line-height: 1.5; }
+.welcome ul { padding-left: 20px; margin: 6px 0 0; }
+
 /* ───── Finale ───── */
 .finale {
   position: fixed; inset: 0; z-index: 20;

@@ -100,6 +100,12 @@
       <button class="cta" id="test-date-set">Nastavit</button>
       <button class="ghost" id="test-date-clear">Skutečné datum</button>
     </div>
+    <label>Pohled
+      <select id="test-view">
+        <option value="child">Jako dítě (peníze)</option>
+        <option value="dana">Jako Dana (přání)</option>
+      </select>
+    </label>
     <label>Vzhled
       <select id="test-theme">
         <option value="auto">Podle počasí v Praze</option>
@@ -115,6 +121,23 @@
     <h4>Přehled rodiny</h4>
     <table class="overview" id="overview"></table>
     <div class="row end"><button class="cta" id="tester-close">Hotovo</button></div>
+  </dialog>
+
+  <!-- Welcome note for visitors who are not signed in yet. -->
+  <dialog id="welcome" class="panel welcome">
+    <p class="welcome-tree">🎄</p>
+    <h3>Vítejte v adventním kalendáři!</h3>
+    <p>Pavel by chtěl všem dopřát krásný závěr roku, a tak pro vás připravil malé a snad i milé překvapení: vlastní a jedinečný adventní kalendář. Děti budou postupně získávat nějaké korunky a maminka různá přáníčka, povzbuzení a nepeněžní radosti. Užijte si to 🙂</p>
+    <h4>Jak to funguje</h4>
+    <ul>
+      <li>Od 1. do 31. prosince 2026 si každý den otevřeš jedno okénko.</li>
+      <li>Když nějaký den vynecháš, okénko si můžeš otevřít později. Dopředu ale nic otevřít nejde.</li>
+      <li>Přihlas se svým e-mailem a heslem, které ti dal Pavel.</li>
+    </ul>
+    <div class="row end">
+      <button class="ghost" id="welcome-close">Zavřít</button>
+      <button class="cta" id="welcome-login">Přihlásit se</button>
+    </div>
   </dialog>
 
   <!-- What's behind a window: amount or wish. -->
