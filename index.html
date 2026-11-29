@@ -18,6 +18,36 @@
   <div class="sky" id="sky" aria-hidden="true"></div>
   <!-- Icicles along the top edge, only in the frost look. -->
   <div class="icicles" id="icicles" aria-hidden="true"></div>
+  <!-- Snow on the ground and a snowman, only in the snow look. -->
+  <div class="snow-ground" aria-hidden="true">
+    <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path d="M0 60 C 120 20, 220 70, 340 45 S 560 15, 680 50 S 900 80, 1020 40 S 1160 30, 1200 55 L1200 120 L0 120 Z" fill="#ffffff"/>
+      <path d="M0 80 C 150 55, 260 95, 420 75 S 700 55, 860 85 S 1100 70, 1200 82 L1200 120 L0 120 Z" fill="#e6eeff"/>
+    </svg>
+  </div>
+  <svg class="snowman" viewBox="0 0 120 200" aria-hidden="true">
+    <!-- arms -->
+    <path d="M30 104 L6 84 M14 91 L4 92 M90 104 L114 80 M106 88 L116 86" stroke="#6b4423" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <!-- body: three snowballs -->
+    <circle cx="60" cy="160" r="38" fill="#fff" stroke="#c9d6f2" stroke-width="2"/>
+    <circle cx="60" cy="102" r="29" fill="#fff" stroke="#c9d6f2" stroke-width="2"/>
+    <circle cx="60" cy="56" r="22" fill="#fff" stroke="#c9d6f2" stroke-width="2"/>
+    <!-- scarf -->
+    <path d="M38 74 Q60 84 82 74 L82 81 Q60 91 38 81 Z" fill="#c1272d"/>
+    <path d="M70 80 L76 104 L66 104 L62 82 Z" fill="#c1272d"/>
+    <!-- hat -->
+    <rect x="36" y="32" width="48" height="6" rx="2" fill="#222"/>
+    <rect x="44" y="8" width="32" height="26" rx="3" fill="#222"/>
+    <rect x="44" y="26" width="32" height="5" fill="#2f6f5a"/>
+    <!-- face -->
+    <circle cx="52" cy="52" r="2.6" fill="#222"/>
+    <circle cx="68" cy="52" r="2.6" fill="#222"/>
+    <path d="M60 58 L80 62 L60 63 Z" fill="#f08a24"/>
+    <path d="M50 66 Q60 72 70 66" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- buttons -->
+    <circle cx="60" cy="96" r="3" fill="#222"/><circle cx="60" cy="108" r="3" fill="#222"/>
+    <circle cx="60" cy="148" r="3" fill="#222"/><circle cx="60" cy="162" r="3" fill="#222"/>
+  </svg>
 
   <div class="app">
     <header class="header">

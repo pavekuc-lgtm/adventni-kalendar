@@ -85,6 +85,33 @@ h1 {
   border: 1px dashed rgba(255, 255, 255, 0.4);
   font-size: clamp(15px, 2vw, 18px);
 }
+/* Snow on the ground and a snowman (snow look only). They sit behind the doors. */
+.snow-ground, .snowman { display: none; }
+.theme-snow .snow-ground {
+  display: block;
+  position: fixed; left: 0; right: 0; bottom: 0; height: clamp(50px, 9vh, 100px);
+  z-index: 0; pointer-events: none;
+  filter: drop-shadow(0 -3px 6px rgba(0, 0, 0, 0.25));
+}
+.snow-ground svg { width: 100%; height: 100%; display: block; }
+.theme-snow .snowman {
+  display: block;
+  position: fixed; z-index: 0; pointer-events: none;
+  /* As wide as the empty space left of the calendar (same maths as .grid). */
+  --grid-w: min(100vw - 32px, (100dvh - 200px) / 8 * 5);
+  width: min(170px, calc((100vw - var(--grid-w)) / 2 - 8px));
+  height: auto;
+  left: 4px;
+  bottom: clamp(26px, 5vh, 56px);
+  filter: drop-shadow(2px 4px 6px rgba(0, 0, 0, 0.3));
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .theme-snow .snowman { --grid-w: min(1168px, (100dvh - 200px) / 5 * 8); }
+}
+/* Phones have no room beside the calendar, so the snowman stays home. */
+@media (max-width: 500px) { .theme-snow .snowman { display: none; } }
+.theme-snow .app { padding-bottom: clamp(60px, 10vh, 110px); }
+
 /* Icicles (frost look only). */
 .icicles {
   position: fixed; top: 0; left: 0; right: 0; height: 0;
