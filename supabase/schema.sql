@@ -1,0 +1,290 @@
+-- schema.sql — run this once in Supabase: SQL Editor → New query → paste → Run.
+-- Safe to run again: it skips or replaces what already exists.
+--
+-- Then run the private setup file (family e-mails, Dana's wishes, special days
+-- and the prize draw). That file is NOT in this repository on purpose: the repo
+-- is public and the surprise must not leak.
+--
+-- How it's protected: the web page only talks to the database through the
+-- functions at the bottom ("RPC"). The tables themselves can't be read from
+-- the web at all, so nobody can peek at tomorrow's amount, not even with the
+-- browser's developer tools. The date is checked here in the database
+-- (Prague time), so changing the clock on the iPad doesn't help either.
+
+-- ─────────────────────────────── Tables ───────────────────────────────
+
+-- The five family members who may sign in.
+create table if not exists family (
+  email     text primary key,                 -- always lower-case
+  name      text not null,                    -- "Ondra"
+  vocative  text not null,                    -- "Ondro" (for "Ahoj Ondro!")
+  role      text not null check (role in ('child', 'dana', 'tester')),
+  test_date date                              -- tester only: "pretend today is…"
+);
+
+-- One row = one window of one person. Children (and the tester) have an
+-- amount; Dana's rows have none, her windows show a wish instead.
+create table if not exists windows (
+  email     text not null references family (email) on delete cascade on update cascade,
+  day       int  not null check (day between 1 and 31),
+  amount    int,                              -- Kč; null for Dana
+  opened_at timestamptz,                      -- null = still closed
+  primary key (email, day)
+);
+
+-- Dana's 31 wishes.
+create table if not exists wishes (
+  day  int primary key check (day between 1 and 31),
+  text text not null
+);
+
+-- Greetings shown above the calendar on special days (Mikuláš, Christmas…).
+-- birthday_names see birthday_message instead of message.
+create table if not exists special_days (
+  day              int primary key check (day between 1 and 31),
+  message          text not null,
+  birthday_message text,
+  birthday_names   text[]
+);
+
+-- Nothing is readable or writable from the web directly.
+alter table family       enable row level security;
+alter table windows      enable row level security;
+alter table wishes       enable row level security;
+alter table special_days enable row level security;
+revoke all on family, windows, wishes, special_days from anon, authenticated;
+
+-- ─────────────────────── Only family may sign up ───────────────────────
+
+create or replace function only_family_signup() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.family where email = lower(new.email)) then
+    raise exception 'Tento e-mail není v rodinném seznamu.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists only_family_signup on auth.users;
+create trigger only_family_signup before insert on auth.users
+  for each row execute function only_family_signup();
+
+-- ─────────────────────────────── Helpers ───────────────────────────────
+
+-- The signed-in family member (or an error for anyone else).
+create or replace function me() returns family
+language plpgsql stable security definer set search_path = public as $$
+declare m family;
+begin
+  select * into m from family where email = lower(auth.jwt() ->> 'email');
+  if not found then raise exception 'not_family'; end if;
+  return m;
+end $$;
+
+-- "Today" in Prague, or the tester's pretend date.
+create or replace function today_for(m family) returns date
+language sql stable as $$
+  select case when m.role = 'tester' and m.test_date is not null
+              then m.test_date
+              else (now() at time zone 'Europe/Prague')::date end;
+$$;
+
+-- Which window number is "today"? null outside 1–31 December 2026.
+create or replace function day_for(d date) returns int
+language sql immutable as $$
+  select case when d between date '2026-12-01' and date '2026-12-31'
+              then extract(day from d)::int end;
+$$;
+
+-- ─────────────────────────── The prize draw ────────────────────────────
+-- Every child gets exactly 3 000 Kč over 31 days:
+--   10× 1 Kč, 3× 250 Kč, 1× 500 Kč (never in days 1–10),
+--   17× 10–200 Kč in steps of 10, together 1 740 Kč.
+-- Children are drawn one after another; for each one we try many random
+-- plans and keep the one that matches the siblings' amounts on the fewest days.
+-- Run it from the SQL Editor only: select draw_prizes();
+
+create or replace function draw_one_plan() returns int[]
+language plpgsql volatile as $$
+declare
+  mids int[] := '{}';
+  pool int[];
+  total int := 0;
+  i int;
+  pos int;
+begin
+  for i in 1..17 loop
+    mids := mids || ((1 + floor(random() * 20))::int * 10);   -- 10, 20 … 200
+  end loop;
+  select sum(x) into total from unnest(mids) x;
+  while total <> 1740 loop                                   -- nudge to exactly 1 740
+    i := 1 + floor(random() * 17)::int;
+    if total > 1740 and mids[i] > 10 then
+      mids[i] := mids[i] - 10; total := total - 10;
+    elsif total < 1740 and mids[i] < 200 then
+      mids[i] := mids[i] + 10; total := total + 10;
+    end if;
+  end loop;
+
+  pool := mids || array_fill(1, array[10]) || array[250, 250, 250];   -- 30 values
+  select array_agg(x order by random()) into pool from unnest(pool) x;
+
+  pos := 11 + floor(random() * 21)::int;                     -- 500 Kč lands on day 11–31
+  return pool[1:pos - 1] || 500 || pool[pos:30];
+end $$;
+
+create or replace function draw_prizes(force boolean default false) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  kid record;
+  plan int[];
+  best int[];
+  clashes int;
+  best_clashes int;
+  attempt int;
+  report text := '';
+begin
+  if not force and exists (
+       select 1 from windows w join family f using (email)
+       where w.opened_at is not null and f.role <> 'tester') then
+    raise exception 'Někdo už okénko otevřel. Nové losování by mu změnilo výhry. (Pokud opravdu chceš: select draw_prizes(true);)';
+  end if;
+
+  delete from windows;
+
+  -- Dana: 31 windows without money.
+  insert into windows (email, day)
+    select email, d from family, generate_series(1, 31) d where role = 'dana';
+
+  -- Children first, then the tester.
+  for kid in select * from family where role in ('child', 'tester')
+             order by (role = 'tester'), name loop
+    best := null;
+    best_clashes := 999;
+    for attempt in 1..2000 loop
+      plan := draw_one_plan();
+      select count(*) into clashes
+        from unnest(plan) with ordinality as p(amount, day)
+        where exists (select 1 from windows w join family f using (email)
+                      where f.role = 'child' and w.day = p.day and w.amount = p.amount);
+      if clashes < best_clashes then
+        best := plan; best_clashes := clashes;
+      end if;
+      exit when best_clashes = 0;
+    end loop;
+
+    insert into windows (email, day, amount)
+      select kid.email, p.day, p.amount
+      from unnest(best) with ordinality as p(amount, day);
+
+    report := report || kid.name || ': ' ||
+      (select sum(x) from unnest(best) x) || ' Kč, stejná částka jako sourozenec ve ' ||
+      best_clashes || ' dnech' || E'\n';
+  end loop;
+  return report;
+end $$;
+
+-- ───────────────────── Functions the web page calls ────────────────────
+
+-- Everything the page needs to draw the calendar for the signed-in person.
+-- Amounts and wishes are only included for windows already opened.
+create or replace function get_state() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare
+  m family := me();
+  today date := today_for(m);
+  d int := day_for(today);
+begin
+  return json_build_object(
+    'name',      m.name,
+    'vocative',  m.vocative,
+    'role',      m.role,
+    'today',     today,
+    'today_day', d,
+    'test_date', m.test_date,
+    'total',     (select coalesce(sum(amount), 0) from windows
+                   where email = m.email and opened_at is not null),
+    'windows',   (select coalesce(json_agg(json_build_object(
+                     'day',    w.day,
+                     'opened', w.opened_at is not null,
+                     'amount', case when w.opened_at is not null then w.amount end,
+                     'wish',   case when w.opened_at is not null and m.role = 'dana'
+                                    then (select text from wishes where day = w.day) end
+                   ) order by w.day), '[]'::json)
+                   from windows w where w.email = m.email),
+    'special',   (select case when m.name = any (coalesce(s.birthday_names, '{}'))
+                              then coalesce(s.birthday_message, s.message)
+                              else s.message end
+                   from special_days s where s.day = d)
+  );
+end $$;
+
+-- Open one window: today's, or a missed one from an earlier day.
+create or replace function open_window(p_day int) returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  m family := me();
+  d int := day_for(today_for(m));
+  w windows;
+begin
+  if d is null then raise exception 'closed'; end if;
+  if p_day < 1 or p_day > d then raise exception 'not_yet'; end if;
+
+  update windows set opened_at = now()
+    where email = m.email and day = p_day and opened_at is null
+    returning * into w;
+  if not found then
+    select * into w from windows where email = m.email and day = p_day;
+    if not found then raise exception 'no_window'; end if;
+  end if;
+
+  return json_build_object(
+    'day',    w.day,
+    'amount', w.amount,
+    'wish',   case when m.role = 'dana' then (select text from wishes where day = w.day) end,
+    'total',  (select coalesce(sum(amount), 0) from windows
+                where email = m.email and opened_at is not null)
+  );
+end $$;
+
+-- Tester only: pretend today is another day (null = back to the real date).
+create or replace function set_test_date(p_date date) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare m family := me();
+begin
+  if m.role <> 'tester' then raise exception 'only_tester'; end if;
+  update family set test_date = p_date where email = m.email;
+end $$;
+
+-- Tester only: close all of your own windows again.
+create or replace function reset_my_windows() returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare m family := me();
+begin
+  if m.role <> 'tester' then raise exception 'only_tester'; end if;
+  update windows set opened_at = null where email = m.email;
+end $$;
+
+-- Tester only: how is everybody doing?
+create or replace function overview() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare m family := me();
+begin
+  if m.role <> 'tester' then raise exception 'only_tester'; end if;
+  return (select json_agg(json_build_object(
+            'name',   f.name,
+            'role',   f.role,
+            'opened', (select count(*) from windows w where w.email = f.email and w.opened_at is not null),
+            'total',  (select coalesce(sum(amount), 0) from windows w where w.email = f.email and w.opened_at is not null)
+          ) order by (f.role = 'tester'), (f.role = 'dana'), f.name)
+          from family f);
+end $$;
+
+-- Who may call what: the page's functions only for signed-in users,
+-- the helpers and the draw for nobody on the web.
+revoke execute on function me(), today_for(family), day_for(date), draw_one_plan(),
+  draw_prizes(boolean), only_family_signup(), get_state(), open_window(int),
+  set_test_date(date), reset_my_windows(), overview()
+  from public, anon, authenticated;
+grant execute on function get_state(), open_window(int), set_test_date(date),
+  reset_my_windows(), overview() to authenticated;

@@ -1,0 +1,306 @@
+/* style.css — how it looks. Three looks (themes) change with Prague weather. */
+
+/* ───── Colours for each theme ───── */
+.theme-standard {
+  --bg1: #8c1c26; --bg2: #3d0b12;
+  --ink: #fff8ec; --muted: #f3d9b1;
+  --gold: #f4c95d;
+  --d0: #c1272d; --d1: #1f6f4a; --d2: #d9a441; --d3: #f2e8d5; --d4: #7d1d2c; --d5: #2f4f3a;
+  --door-ink: #fff8ec; --door-ink-light: #5a1a1a;
+  --panel: #fffaf2; --panel-ink: #3a1a12; --accent: #c1272d;
+}
+.theme-frost {
+  --bg1: #1b4965; --bg2: #0b2239;
+  --ink: #f0fbff; --muted: #bfe3f2;
+  --gold: #d9f1ff;
+  --d0: #5fa8d3; --d1: #cae9ff; --d2: #8ecae6; --d3: #e8f6ff; --d4: #3d7ea6; --d5: #a9d6e5;
+  --door-ink: #0b2239; --door-ink-light: #0b2239;
+  --panel: #f4fbff; --panel-ink: #0b2239; --accent: #3d7ea6;
+}
+.theme-snow {
+  --bg1: #2b3d6b; --bg2: #111a33;
+  --ink: #ffffff; --muted: #d3defa;
+  --gold: #ffe08a;
+  --d0: #c1272d; --d1: #f7f9ff; --d2: #2f6f5a; --d3: #e3ebff; --d4: #8c1c26; --d5: #ffffff;
+  --door-ink: #ffffff; --door-ink-light: #1d2b55;
+  --panel: #ffffff; --panel-ink: #1d2b55; --accent: #c1272d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: "Outfit", system-ui, sans-serif;
+  color: var(--ink);
+  background: radial-gradient(ellipse at top, var(--bg1), var(--bg2) 75%) fixed;
+  background-color: var(--bg2);
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.6s;
+  overflow-x: hidden;
+}
+button { font: inherit; cursor: pointer; }
+
+/* ───── Layout ───── */
+.app {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px 24px;
+  position: relative;
+  z-index: 1;
+}
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+h1 {
+  font-family: "Mountains of Christmas", "Outfit", cursive;
+  font-size: clamp(30px, 5vw, 52px);
+  margin: 0;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+.hello { margin: 6px 0 0; color: var(--muted); font-size: clamp(14px, 2vw, 18px); }
+.corner { display: flex; align-items: center; gap: 10px; }
+
+/* The running total in the corner. */
+.total {
+  display: flex; flex-direction: column; align-items: flex-end;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  padding: 6px 14px;
+  backdrop-filter: blur(4px);
+}
+.total-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.total-amount { font-size: clamp(20px, 3vw, 28px); font-weight: 700; color: var(--gold); white-space: nowrap; }
+
+.avatar {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid var(--gold); background: rgba(0, 0, 0, 0.25);
+  color: var(--ink); font-weight: 700; font-size: 18px;
+}
+.banner {
+  margin: 14px 0 0;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+  font-size: clamp(15px, 2vw, 18px);
+}
+.weather { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: var(--muted); }
+
+/* ───── The grid of windows ─────
+   Sized so all 31 windows fit on one screen: --cols across, --rows down. */
+.grid {
+  --cols: 5; --rows: 8;
+  --gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-auto-flow: dense;
+  gap: var(--gap);
+  margin: 12px auto 0;
+  width: min(100%, calc((100dvh - 200px) / var(--rows) * var(--cols)));
+  min-width: min(100%, 320px);
+}
+@media (min-width: 600px) { .grid { --gap: 12px; } }
+@media (min-width: 900px) and (orientation: landscape) { .grid { --cols: 8; --rows: 5; --gap: 12px; } }
+
+.door {
+  position: relative;
+  aspect-ratio: 1;
+  border: none;
+  padding: 0;
+  background: transparent;
+  perspective: 700px;
+  color: var(--door-ink);
+}
+.door.big { grid-column: span 2; grid-row: span 2; }
+
+/* Behind the door: the amount or the heart. */
+.inside {
+  position: absolute; inset: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.5);
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+}
+.won { font-weight: 700; color: var(--gold); font-size: clamp(13px, 2.2vw, 22px); padding: 2px; }
+.big .won { font-size: clamp(20px, 4vw, 38px); }
+.heart { font-size: clamp(22px, 4vw, 40px); }
+
+/* The door itself swings open on its left hinge. */
+.front {
+  position: absolute; inset: 0;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  transform-origin: left center;
+  transition: transform 0.8s cubic-bezier(.3, 1.4, .5, 1), box-shadow 0.3s;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3), inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background-image: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.25), transparent 60%);
+}
+.c0 .front { background-color: var(--d0); }
+.c1 .front { background-color: var(--d1); color: var(--door-ink-light); }
+.c2 .front { background-color: var(--d2); }
+.c3 .front { background-color: var(--d3); color: var(--door-ink-light); }
+.c4 .front { background-color: var(--d4); }
+.c5 .front { background-color: var(--d5); color: var(--door-ink-light); }
+.theme-standard .c1 .front, .theme-standard .c5 .front, .theme-standard .c2 .front { color: var(--door-ink); }
+.theme-frost .front { color: var(--door-ink-light) !important; border: 1px solid rgba(255, 255, 255, 0.7); }
+.theme-frost .front::after {           /* a touch of hoarfrost on the corners */
+  content: ""; position: absolute; inset: 0; border-radius: 12px; pointer-events: none;
+  background: radial-gradient(circle at 0 0, rgba(255,255,255,.8), transparent 30%),
+              radial-gradient(circle at 100% 100%, rgba(255,255,255,.6), transparent 25%);
+}
+.theme-snow .front::before {           /* a little cap of snow on every door */
+  content: ""; position: absolute; left: -2px; right: -2px; top: -5px; height: 12px;
+  background: #fff; border-radius: 10px 10px 50% 50% / 10px 10px 8px 8px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.15);
+}
+
+.num {
+  font-family: "Mountains of Christmas", "Outfit", cursive;
+  font-size: clamp(22px, 4vw, 42px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.big .num { font-size: clamp(40px, 8vw, 84px); }
+.lock { position: absolute; right: 6px; bottom: 4px; font-size: 11px; opacity: 0.55; }
+
+.door.open .front { transform: rotateY(-105deg); box-shadow: none; }
+.door.open { cursor: default; }
+.door.ready .front { animation: glow 2s ease-in-out infinite; }
+.door.today.ready .front { animation: glow 1.2s ease-in-out infinite, wiggle 4s ease-in-out infinite; }
+.door.locked .front { filter: saturate(0.75) brightness(0.92); }
+.door.busy .front { transform: rotateY(-12deg); }
+.door.shake { animation: shake 0.4s; }
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 6px 2px rgba(255, 230, 140, 0.4), inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
+  50%      { box-shadow: 0 0 22px 8px rgba(255, 230, 140, 0.85), inset 0 0 0 3px rgba(255, 255, 255, 0.8); }
+}
+@keyframes wiggle { 0%, 90%, 100% { rotate: 0deg; } 93% { rotate: -3deg; } 96% { rotate: 3deg; } }
+@keyframes shake { 0%, 100% { translate: 0; } 25% { translate: -5px; } 75% { translate: 5px; } }
+
+/* ───── Sky: snowflakes and frost sparkles ───── */
+.sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.flake {
+  position: absolute; top: -30px; color: #fff; opacity: 0.8;
+  animation: fall linear infinite;
+}
+.theme-standard .flake { opacity: 0.35; }
+.sparkle { position: absolute; color: #fff; animation: twinkle ease-in-out infinite; }
+@keyframes fall { to { transform: translate(40px, 110vh) rotate(360deg); } }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: .9; transform: scale(1); } }
+
+/* ───── Dialogs ───── */
+.panel {
+  border: none; border-radius: 22px;
+  background: var(--panel); color: var(--panel-ink);
+  padding: 22px; width: min(92vw, 440px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.panel::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); }
+.panel h3 { margin: 0 0 8px; font-size: 22px; }
+.panel h4 { margin: 18px 0 6px; }
+.panel label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+.panel input, .panel select {
+  display: block; width: 100%; margin-top: 6px; padding: 12px;
+  font: inherit; font-size: 16px;      /* 16px stops iPhone from zooming in */
+  border: 1px solid #ccc; border-radius: 12px; background: #fff; color: #222;
+}
+.small { font-size: 14px; opacity: 0.8; margin: 0 0 8px; }
+.row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.row.end { justify-content: flex-end; }
+.spacer { flex: 1; }
+.cta {
+  border: none; border-radius: 999px; padding: 10px 20px;
+  background: var(--accent); color: #fff; font-weight: 600;
+}
+.small-cta { background: var(--gold); color: #3a1a12; }
+.ghost {
+  border: 1px solid currentColor; border-radius: 999px; padding: 9px 16px;
+  background: transparent; color: inherit;
+}
+.link { border: none; background: none; color: var(--accent); text-decoration: underline; padding: 0; }
+.login-msg { min-height: 1.2em; font-size: 14px; }
+
+.reveal { text-align: center; position: relative; }
+.reveal-day { margin: 0; font-weight: 600; opacity: 0.7; }
+.reveal-label { margin: 10px 0 0; font-size: 18px; }
+.reveal-amount {
+  margin: 4px 0; font-size: 64px; font-weight: 700; color: var(--accent);
+  animation: pop 0.6s cubic-bezier(.3, 1.6, .5, 1);
+}
+.reveal-amount.jackpot { color: #d4a017; text-shadow: 0 0 18px rgba(244, 201, 93, 0.8); }
+.reveal-total { margin: 0; opacity: 0.8; }
+.reveal-note { margin: 8px 0 0; font-weight: 600; }
+.wish {
+  font-size: 22px; line-height: 1.45; margin: 14px 4px 4px;
+  font-style: italic;
+  animation: pop 0.6s ease-out;
+}
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.overview { width: 100%; border-collapse: collapse; font-size: 15px; }
+.overview th, .overview td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e5e5e5; }
+
+.tester-button {
+  position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom));
+  width: 52px; height: 52px; border-radius: 50%; border: none;
+  background: var(--gold); font-size: 24px; z-index: 5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* ───── Finale ───── */
+.finale {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(60, 10, 20, 0.85), rgba(0, 0, 0, 0.92));
+  overflow: hidden; padding: 16px;
+}
+.finale[hidden] { display: none; }
+.finale-inner { text-align: center; position: relative; z-index: 2; max-width: 720px; }
+.finale-top { font-size: clamp(18px, 3vw, 26px); color: #fff; margin: 0 0 12px; }
+.finale-amount {
+  margin: 0;
+  font-size: clamp(64px, 16vw, 160px); font-weight: 700; line-height: 1.05;
+  color: #ffe08a;
+  animation: shine 1.6s ease-in-out infinite alternate, pop 1s cubic-bezier(.3, 1.6, .5, 1);
+}
+.finale-amount.words { font-family: "Mountains of Christmas", "Outfit", cursive; font-size: clamp(48px, 10vw, 110px); }
+.finale-bottom { font-size: clamp(18px, 3vw, 26px); color: #fff; margin: 14px 0 24px; }
+@keyframes shine {
+  from { text-shadow: 0 0 20px rgba(255, 210, 90, 0.6), 0 0 40px rgba(255, 160, 40, 0.4); }
+  to   { text-shadow: 0 0 40px rgba(255, 230, 140, 1), 0 0 90px rgba(255, 180, 60, 0.8); }
+}
+.confetti {
+  position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px;
+  animation: drop linear forwards; z-index: 1; pointer-events: none;
+}
+@keyframes drop { to { top: 110%; rotate: 720deg; } }
+
+/* ───── Toast ───── */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 120px);
+  background: #222; color: #fff; padding: 12px 18px; border-radius: 14px;
+  max-width: calc(100vw - 32px); text-align: center;
+  transition: transform 0.3s; z-index: 30;
+}
+.toast.show { transform: translate(-50%, 0); }
+.toast.error { background: #b00020; }
+
+/* Phones: a more compact header. */
+@media (max-width: 500px) {
+  h1 { font-size: 28px; }
+  .hello { font-size: 14px; }
+  .total { padding: 4px 10px; }
+  .total-amount { font-size: 18px; }
+  .avatar { width: 38px; height: 38px; font-size: 16px; }
+  .banner { font-size: 14px; padding: 8px 12px; }
+  .grid { --gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flake, .sparkle, .door.ready .front { animation: none; }
+}
