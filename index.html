@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#7a1420">
-  <title>Adventní kalendář 2026</title>
+  <title>Adventně-novoroční kalendář 2026</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,7 +68,7 @@
   <div class="app">
     <header class="header">
       <div class="title">
-        <h1 id="title">Adventní kalendář 2026</h1>
+        <h1 id="title">Adventně-novoroční kalendář 2026</h1>
         <p class="hello" id="hello">Prosinec 2026</p>
       </div>
       <div class="corner">
@@ -77,6 +77,11 @@
           <span class="total-label">Obdržím od Táty celkem</span>
           <span class="total-amount" id="total-amount">0 Kč</span>
         </div>
+        <!-- The golden 2× coin: children may double one window per month. -->
+        <button class="coin" id="coin" type="button" aria-pressed="false" hidden>
+          <span class="coin-spin"><img src="images/coin.png" alt=""><span class="coin-label">2×</span></span>
+          <span class="sr-only">Zlatý peníz: dvojnásobná výhra</span>
+        </button>
         <div class="account" id="account"></div>
       </div>
     </header>
@@ -126,12 +131,13 @@
   <!-- Welcome note for visitors who are not signed in yet. -->
   <dialog id="welcome" class="panel welcome">
     <p class="welcome-tree">🎄</p>
-    <h3>Vítejte v adventním kalendáři!</h3>
-    <p>Pavel by chtěl všem dopřát krásný závěr roku, a tak pro vás připravil malé a snad i milé překvapení: vlastní a jedinečný adventní kalendář. Děti budou postupně získávat nějaké korunky a maminka různá přáníčka, povzbuzení a nepeněžní radosti. Užijte si to 🙂</p>
+    <h3>Vítejte v adventně-novoročním kalendáři!</h3>
+    <p>Pavel by chtěl všem dopřát krásný závěr roku, a tak pro vás připravil malé a snad i milé překvapení: vlastní a jedinečný adventně-novoroční kalendář. Děti budou postupně získávat nějaké korunky a maminka různá přáníčka, povzbuzení a nepeněžní radosti. Užijte si to 🙂</p>
     <h4>Jak to funguje</h4>
     <ul>
       <li>Od 1. do 31. prosince 2026 si každý den otevřeš jedno okénko.</li>
       <li>Když nějaký den vynecháš, okénko si můžeš otevřít později. Dopředu ale nic otevřít nejde.</li>
+      <li>Děti mají navíc jeden zlatý peníz 2×. Když na něj klepnou před otevřením okénka, výhra v tom okénku bude dvojnásobná. Použít jde jen jednou za celý měsíc.</li>
       <li>Přihlas se svým e-mailem a heslem, které ti dal Pavel.</li>
     </ul>
     <div class="row end">

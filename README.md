@@ -1,7 +1,9 @@
 # adventni-kalendar
 
-Rodinný adventní kalendář na prosinec 2026. Každý den se dá otevřít jedno okénko:
+Rodinný adventně-novoroční kalendář na celý prosinec 2026. Každý den se dá otevřít jedno okénko:
 děti v něm najdou částku v Kč (celkem 3 000 Kč za měsíc), Dana milé přání.
+Každé dítě má navíc jeden zlatý peníz 2×: když na něj klepne před otevřením okénka,
+výhra v tom okénku se zdvojnásobí. Jde použít jen jednou za měsíc.
 
 Stejná technika jako Lunch coach: čisté HTML, CSS a JavaScript, data a přihlášení v Supabase, web na Netlify.
 

@@ -72,6 +72,49 @@ h1 {
 .total-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .total-amount { font-size: clamp(20px, 3vw, 28px); font-weight: 700; color: var(--gold); white-space: nowrap; }
 
+/* The golden 2× coin (children only). It spins now and then until it's used,
+   glows while it's waiting for the next window, and turns grey once used. */
+.coin {
+  position: relative;
+  width: 50px; height: 50px; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+  perspective: 300px;
+  flex: none;
+}
+.coin-spin {
+  position: absolute; inset: 0;
+  display: block;
+  border-radius: 50%;
+  animation: coin-spin 7s ease-in-out infinite;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+}
+.coin img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.coin-label {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 19px; letter-spacing: -0.5px;
+  color: #8a5a00;
+  text-shadow: 0 1px 0 rgba(255, 244, 190, 0.9), 0 -1px 0 rgba(90, 50, 0, 0.5);
+}
+@keyframes coin-spin {
+  0%, 78%  { transform: rotateY(0deg); }
+  92%      { transform: rotateY(360deg); }
+  100%     { transform: rotateY(360deg); }
+}
+.coin.armed .coin-spin {
+  animation: coin-glow 1.2s ease-in-out infinite;
+}
+@keyframes coin-glow {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 214, 90, 0.8)); transform: scale(1); }
+  50%      { filter: drop-shadow(0 0 16px rgba(255, 230, 120, 1)); transform: scale(1.1); }
+}
+.coin.used { cursor: default; }
+.coin.used .coin-spin { animation: none; filter: grayscale(1) brightness(0.85) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4)); opacity: 0.7; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
 .avatar {
   width: 44px; height: 44px; border-radius: 50%;
   border: 2px solid var(--gold); background: rgba(0, 0, 0, 0.25);
@@ -196,6 +239,15 @@ h1 {
 }
 .won { font-weight: 700; color: var(--gold); font-size: clamp(13px, 2.2vw, 22px); padding: 2px; }
 .big .won { font-size: clamp(20px, 4vw, 38px); }
+/* A window that was doubled by the coin. */
+.won-double {
+  position: absolute; top: 3px; right: 3px;
+  font-size: clamp(9px, 1.4vw, 13px); font-weight: 800;
+  color: #6b4500; background: linear-gradient(#ffe48a, #e0a821);
+  border-radius: 999px; padding: 1px 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.reveal-double { color: #a86b00; }
 /* Dana's symbols: emoji turned gold with a filter, with a soft golden glow. */
 .gold-symbol {
   display: inline-block;
@@ -384,10 +436,13 @@ h1 {
   .total { padding: 4px 10px; }
   .total-amount { font-size: 18px; }
   .avatar { width: 38px; height: 38px; font-size: 16px; }
+  .coin { width: 40px; height: 40px; }
+  .coin-label { font-size: 15px; }
+  .corner { gap: 6px; }
   .banner { font-size: 14px; padding: 8px 12px; }
   .grid { --gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flake, .sparkle, .icicle i, .tree-star, .baubles circle, .door.ready .front { animation: none; }
+  .flake, .sparkle, .icicle i, .tree-star, .baubles circle, .door.ready .front, .coin-spin { animation: none; }
 }

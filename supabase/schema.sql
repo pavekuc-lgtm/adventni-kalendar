@@ -25,6 +25,9 @@ create table if not exists family (
 alter table family add column if not exists test_view text not null default 'child'
   check (test_view in ('child', 'dana'));
 
+-- The 2× coin: every child (and the tester) may double one window per month.
+alter table family add column if not exists double_used boolean not null default false;
+
 -- One row = one window of one person. Children (and the tester) have an
 -- amount; Dana's rows have none, her windows show a wish instead.
 create table if not exists windows (
@@ -34,6 +37,9 @@ create table if not exists windows (
   opened_at timestamptz,                      -- null = still closed
   primary key (email, day)
 );
+
+-- This window's win was doubled by the 2× coin.
+alter table windows add column if not exists doubled boolean not null default false;
 
 -- Dana's 31 wishes.
 create table if not exists wishes (
@@ -98,6 +104,12 @@ language sql stable as $$
   select case when m.role = 'tester' and m.test_view = 'dana' then 'dana' else m.role end;
 $$;
 
+-- What a window is worth after the 2× coin.
+create or replace function won(w windows) returns int
+language sql immutable as $$
+  select w.amount * case when w.doubled then 2 else 1 end;
+$$;
+
 -- Which window number is "today"? null outside 1–31 December 2026.
 create or replace function day_for(d date) returns int
 language sql immutable as $$
@@ -160,6 +172,7 @@ begin
   end if;
 
   delete from windows;
+  update family set double_used = false;
 
   -- Dana: 31 windows without money.
   insert into windows (email, day)
@@ -213,12 +226,14 @@ begin
     'today',     today,
     'today_day', d,
     'test_date', m.test_date,
-    'total',     (select coalesce(sum(amount), 0) from windows
-                   where email = m.email and opened_at is not null),
+    'double_used', m.double_used,
+    'total',     (select coalesce(sum(won(w)), 0) from windows w
+                   where w.email = m.email and w.opened_at is not null),
     'windows',   (select coalesce(json_agg(json_build_object(
                      'day',    w.day,
                      'opened', w.opened_at is not null,
-                     'amount', case when w.opened_at is not null then w.amount end,
+                     'amount', case when w.opened_at is not null then won(w) end,
+                     'doubled', w.opened_at is not null and w.doubled,
                      'wish',   case when w.opened_at is not null and view_role(m) = 'dana'
                                     then (select text from wishes where day = w.day) end
                    ) order by w.day), '[]'::json)
@@ -231,30 +246,44 @@ begin
 end $$;
 
 -- Open one window: today's, or a missed one from an earlier day.
-create or replace function open_window(p_day int) returns json
+-- p_double = the child tapped the 2× coin first. It only counts for a window
+-- that is still closed (so never after the amount is known) and only once.
+drop function if exists open_window(int);
+create or replace function open_window(p_day int, p_double boolean default false) returns json
 language plpgsql volatile security definer set search_path = public as $$
 declare
   m family := me();
   d int := day_for(today_for(m));
   w windows;
+  use_double boolean;
 begin
   if d is null then raise exception 'closed'; end if;
   if p_day < 1 or p_day > d then raise exception 'not_yet'; end if;
+  use_double := coalesce(p_double, false);
+  if use_double and (view_role(m) = 'dana' or m.double_used) then
+    raise exception 'double_used';
+  end if;
 
-  update windows set opened_at = now()
+  update windows set opened_at = now(), doubled = use_double and amount is not null
     where email = m.email and day = p_day and opened_at is null
     returning * into w;
-  if not found then
+  if found then
+    if w.doubled then
+      update family set double_used = true where email = m.email;
+    end if;
+  else
     select * into w from windows where email = m.email and day = p_day;
     if not found then raise exception 'no_window'; end if;
   end if;
 
   return json_build_object(
     'day',    w.day,
-    'amount', w.amount,
+    'amount', won(w),
+    'doubled', w.doubled,
+    'double_used', (select double_used from family where email = m.email),
     'wish',   case when view_role(m) = 'dana' then (select text from wishes where day = w.day) end,
-    'total',  (select coalesce(sum(amount), 0) from windows
-                where email = m.email and opened_at is not null)
+    'total',  (select coalesce(sum(won(x)), 0) from windows x
+                where x.email = m.email and x.opened_at is not null)
   );
 end $$;
 
@@ -282,7 +311,8 @@ language plpgsql volatile security definer set search_path = public as $$
 declare m family := me();
 begin
   if m.role <> 'tester' then raise exception 'only_tester'; end if;
-  update windows set opened_at = null where email = m.email;
+  update windows set opened_at = null, doubled = false where email = m.email;
+  update family set double_used = false where email = m.email;
 end $$;
 
 -- Tester only: how is everybody doing?
@@ -295,16 +325,17 @@ begin
             'name',   f.name,
             'role',   f.role,
             'opened', (select count(*) from windows w where w.email = f.email and w.opened_at is not null),
-            'total',  (select coalesce(sum(amount), 0) from windows w where w.email = f.email and w.opened_at is not null)
+            'total',  (select coalesce(sum(won(w)), 0) from windows w where w.email = f.email and w.opened_at is not null),
+            'double_used', f.double_used
           ) order by (f.role = 'tester'), (f.role = 'dana'), f.name)
           from family f);
 end $$;
 
 -- Who may call what: the page's functions only for signed-in users,
 -- the helpers and the draw for nobody on the web.
-revoke execute on function me(), today_for(family), view_role(family), day_for(date), draw_one_plan(),
-  draw_prizes(boolean), only_family_signup(), get_state(), open_window(int),
+revoke execute on function me(), today_for(family), view_role(family), day_for(date), won(windows),
+  draw_one_plan(), draw_prizes(boolean), only_family_signup(), get_state(), open_window(int, boolean),
   set_test_date(date), set_test_view(text), reset_my_windows(), overview()
   from public, anon, authenticated;
-grant execute on function get_state(), open_window(int), set_test_date(date),
+grant execute on function get_state(), open_window(int, boolean), set_test_date(date),
   set_test_view(text), reset_my_windows(), overview() to authenticated;
