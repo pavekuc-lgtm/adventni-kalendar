@@ -268,7 +268,10 @@ function showFinale() {
   } else {
     document.getElementById("finale-top").textContent = "Tvoje výhra z adventně-novoročního kalendáře";
     amount.classList.remove("words");
-    document.getElementById("finale-bottom").textContent = "Hezký Silvestr a šťastný nový rok 2027! 🎆";
+    const last = state.windows[30];
+    document.getElementById("finale-bottom").textContent =
+      (last && last.doubled ? `Zlatý peníz zdvojnásobil poslední okénko na ${kc(last.amount)}! 🪙 ` : "") +
+      "Hezký Silvestr a šťastný nový rok 2027! 🎆";
     countUp(amount, 0, state.total, 2200);
   }
   finale.hidden = false;
