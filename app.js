@@ -10,6 +10,7 @@ const BIG_DAYS = [1, 24, 31];
 let user = null;    // who is signed in (Supabase user), or null
 let state = null;   // what get_state() returned: name, role, today, windows…
 let doubleArmed = false;   // the child tapped the 2× coin; the next window opened counts twice
+let finaleNext = false;    // show the finale after the last window's reveal is closed
 
 const grid = document.getElementById("grid");
 const loginDialog = document.getElementById("login");
@@ -231,8 +232,10 @@ async function tapDoor(door, day) {
   setTimeout(() => {
     if (isChildLike()) countUp(document.getElementById("total-amount"), before, state.total);
     renderTop();
-    if (day === 31) showFinale();
-    else showReveal(day, true);
+    // Day 31: children first see what the last window held (and the 2× coin, if used),
+    // the finale with the whole month's total follows when they close it. Dana goes straight to her finale.
+    if (day === 31 && !isChildLike()) showFinale();
+    else { finaleNext = day === 31; showReveal(day, true); }
   }, 750);
 }
 
@@ -268,10 +271,7 @@ function showFinale() {
   } else {
     document.getElementById("finale-top").textContent = "Tvoje výhra z adventně-novoročního kalendáře";
     amount.classList.remove("words");
-    const last = state.windows[30];
-    document.getElementById("finale-bottom").textContent =
-      (last && last.doubled ? `Zlatý peníz zdvojnásobil poslední okénko na ${kc(last.amount)}! 🪙 ` : "") +
-      "Hezký Silvestr a šťastný nový rok 2027! 🎆";
+    document.getElementById("finale-bottom").textContent = "Hezký Silvestr a šťastný nový rok 2027! 🎆";
     countUp(amount, 0, state.total, 2200);
   }
   finale.hidden = false;
@@ -286,6 +286,10 @@ function escapeHtml(text) {
 document.getElementById("reveal-close").addEventListener("click", () => {
   revealDialog.close();
   revealDialog.querySelectorAll(".confetti").forEach(c => c.remove());
+});
+// However the reveal is closed (button or Esc), the last window's finale follows.
+revealDialog.addEventListener("close", () => {
+  if (finaleNext) { finaleNext = false; showFinale(); }
 });
 document.getElementById("finale-close").addEventListener("click", () => {
   document.getElementById("finale").hidden = true;
