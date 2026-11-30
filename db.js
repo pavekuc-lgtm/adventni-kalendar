@@ -14,6 +14,7 @@ const ERRORS = {
   closed:     "Okénka jdou otevírat jen od 1. do 31. prosince 2026.",
   not_yet:    "Tohle okénko ještě nejde otevřít. Žádné podvádění! 😉",
   only_tester:"Tohle může jen tester.",
+  double_used:"Zlatý peníz 2× už je použitý.",
 };
 function friendly(error) {
   const text = error.message || String(error);

@@ -9,6 +9,8 @@ const BIG_DAYS = [1, 24, 31];
 
 let user = null;    // who is signed in (Supabase user), or null
 let state = null;   // what get_state() returned: name, role, today, windows…
+let doubleArmed = false;   // the child tapped the 2× coin; the next window opened counts twice
+let finaleNext = false;    // show the finale after the last window's reveal is closed
 
 const grid = document.getElementById("grid");
 const loginDialog = document.getElementById("login");
@@ -52,7 +54,8 @@ function danaSymbol(day) { return `<span class="gold-symbol">${DANA_SYMBOLS[day]
 function insideOf(day) {
   const w = state && state.windows[day - 1];
   if (!w || !w.opened) return "";
-  return state.role === "dana" ? danaSymbol(day) : `<span class="won">${kc(w.amount)}</span>`;
+  if (state.role === "dana") return danaSymbol(day);
+  return `<span class="won">${kc(w.amount)}</span>` + (w.doubled ? '<span class="won-double">2×</span>' : "");
 }
 
 function renderGrid() {
@@ -74,16 +77,17 @@ function renderGrid() {
 
 // Each person gets their own calendar name, in the heading and the browser tab.
 const TITLES = {
-  Michal: "Michalův adventní kalendář 2026",
-  Ondra:  "Ondrův adventní kalendář 2026",
-  Andy:   "Andy adventní kalendář 2026",
-  Dana:   "Danušky adventní kalendář 2026",
-  Pavel:  "Pavlův testovací adventní kalendář 2026",
+  Michal: "Michalův adventně-novoroční kalendář 2026",
+  Ondra:  "Ondrův adventně-novoroční kalendář 2026",
+  Andy:   "Andy adventně-novoroční kalendář 2026",
+  Dana:   "Danušky adventně-novoroční kalendář 2026",
+  Pavel:  "Pavlův testovací adventně-novoroční kalendář 2026",
 };
+const DEFAULT_TITLE = "Adventně-novoroční kalendář 2026";
 function renderTitle() {
   // The tester looking as Dana sees Dana's title, so the test looks like the real thing.
   const who = state && state.tester && state.test_view === "dana" ? "Dana" : state && state.name;
-  const title = TITLES[who] || "Adventní kalendář 2026";
+  const title = TITLES[who] || DEFAULT_TITLE;
   document.getElementById("title").textContent = title;
   document.title = title;
 }
@@ -98,6 +102,7 @@ function renderTop() {
   if (!user || !state) {
     hello.textContent = "Prosinec 2026";
     total.hidden = true;
+    renderCoin();
     banner.textContent = "Přihlas se a otevři svoje okénko. 🎁";
     banner.hidden = false;
     return;
@@ -107,6 +112,7 @@ function renderTop() {
                       (state.test_date ? " (testovací datum)" : "");
   total.hidden = !isChildLike();
   document.getElementById("total-amount").textContent = kc(state.total);
+  renderCoin();
 
   const today = state.today;
   let text = "";
@@ -114,7 +120,7 @@ function renderTop() {
     const days = Math.round((new Date("2026-12-01T12:00:00") - new Date(today + "T12:00:00")) / 86400000);
     text = `Okénka se začnou otevírat 1. prosince. ${days === 1 ? "Už zítra!" : `Ještě ${days} ${days < 5 ? "dny" : "dní"}.`}`;
   } else if (today > "2026-12-31") {
-    text = "Adventní kalendář pro letošek skončil. Šťastný nový rok 2027! 🎆";
+    text = "Adventně-novoroční kalendář pro letošek skončil. Šťastný nový rok 2027! 🎆";
   } else {
     const missed = ORDER.filter(d => d < state.today_day && statusOf(d) === "ready").length;
     text = state.special || "";
@@ -150,7 +156,43 @@ function renderAll() {
   renderAccount();
 }
 
-// ───── 2. Opening a window ─────
+// ───── 2. The golden 2× coin (children only, once per month) ─────
+
+const coin = document.getElementById("coin");
+
+function renderCoin() {
+  const show = Boolean(user && state && isChildLike());
+  coin.hidden = !show;
+  if (!show) return;
+  if (state.double_used) doubleArmed = false;
+  coin.classList.toggle("used", Boolean(state.double_used));
+  coin.classList.toggle("armed", doubleArmed);
+  coin.setAttribute("aria-pressed", String(doubleArmed));
+  coin.title = state.double_used ? "Zlatý peníz 2× už je použitý"
+             : doubleArmed ? "Peníz je připravený. Klepni znovu pro zrušení."
+             : "Zlatý peníz: zdvojnásobí výhru v okénku, které otevřeš jako další";
+}
+
+coin.addEventListener("click", () => {
+  unlockAudio();
+  if (!state) return;
+  if (state.double_used) { toast("Zlatý peníz 2× už jsi letos použil(a)."); return; }
+  if (!doubleArmed && !ORDER.some(d => statusOf(d) === "ready")) {
+    toast(state.today_day ? "Teď není žádné okénko k otevření. Peníz si schovej na zítra."
+                          : "Peníz jde použít jen v prosinci, když otevíráš okénko.");
+    return;
+  }
+  doubleArmed = !doubleArmed;
+  renderCoin();
+  if (doubleArmed) {
+    playDing();
+    toast("Peníz 2× je připravený! Výhra v okénku, které teď otevřeš, bude dvojnásobná. (Klepnutím na peníz to zrušíš.)");
+  } else {
+    toast("Peníz si zatím schováváš.");
+  }
+});
+
+// ───── 3. Opening a window ─────
 
 async function tapDoor(door, day) {
   unlockAudio();   // iPads only allow sound after a tap
@@ -170,13 +212,16 @@ async function tapDoor(door, day) {
 
   // Ready: ask the database (it checks the date), then swing the door open.
   door.classList.add("busy");
-  const { data, error } = await rpc("open_window", { p_day: day });
+  const useDouble = doubleArmed && isChildLike();
+  const { data, error } = await rpc("open_window", useDouble ? { p_day: day, p_double: true } : { p_day: day });
   door.classList.remove("busy");
-  if (error) { toast(error, true); return; }
+  if (error) { toast(error, true); if (useDouble) await refresh(); return; }
 
   const before = state.total;
-  state.windows[day - 1] = { day, opened: true, amount: data.amount, wish: data.wish };
+  state.windows[day - 1] = { day, opened: true, amount: data.amount, wish: data.wish, doubled: Boolean(data.doubled) };
   state.total = data.total;
+  if (data.doubled || data.double_used) state.double_used = true;
+  doubleArmed = false;
 
   door.querySelector(".inside").innerHTML = insideOf(day);
   door.querySelector(".lock")?.remove();
@@ -187,8 +232,10 @@ async function tapDoor(door, day) {
   setTimeout(() => {
     if (isChildLike()) countUp(document.getElementById("total-amount"), before, state.total);
     renderTop();
-    if (day === 31) showFinale();
-    else showReveal(day, true);
+    // Day 31: children first see what the last window held (and the 2× coin, if used),
+    // the finale with the whole month's total follows when they close it. Dana goes straight to her finale.
+    if (day === 31 && !isChildLike()) showFinale();
+    else { finaleNext = day === 31; showReveal(day, true); }
   }, 750);
 }
 
@@ -199,12 +246,14 @@ function showReveal(day, fresh) {
   if (state.role === "dana") {
     body.innerHTML = `<p class="reveal-symbol">${danaSymbol(day)}</p><p class="wish">${escapeHtml(w.wish || "")}</p>`;
   } else {
+    const base = w.doubled ? w.amount / 2 : w.amount;   // what the window held before the coin
     body.innerHTML = `
       <p class="reveal-label">${fresh ? "Dnes získáváš" : "V tomhle okénku bylo"}</p>
       <p class="reveal-amount ${w.amount >= 250 ? "jackpot" : ""}">${kc(w.amount)}</p>
+      ${w.doubled ? `<p class="reveal-note reveal-double">Zlatý peníz zdvojnásobil ${kc(base)} na ${kc(w.amount)}! 🪙</p>` : ""}
       <p class="reveal-total">Celkem máš ${kc(state.total)}</p>
-      ${w.amount === 500 ? '<p class="reveal-note">Hlavní výhra! 🎉</p>' : ""}
-      ${w.amount === 1 ? '<p class="reveal-note">Aspoň korunka do prasátka 🐷</p>' : ""}`;
+      ${base === 500 ? '<p class="reveal-note">Hlavní výhra! 🎉</p>' : ""}
+      ${base === 1 ? '<p class="reveal-note">Aspoň korunka do prasátka 🐷</p>' : ""}`;
   }
   revealDialog.showModal();
   if (fresh && w.amount >= 250) confetti(revealDialog, 50);
@@ -220,7 +269,7 @@ function showFinale() {
     amount.classList.add("words");
     document.getElementById("finale-bottom").textContent = "Tvoje rodina ❤️";
   } else {
-    document.getElementById("finale-top").textContent = "Tvoje výhra z adventního kalendáře";
+    document.getElementById("finale-top").textContent = "Tvoje výhra z adventně-novoročního kalendáře";
     amount.classList.remove("words");
     document.getElementById("finale-bottom").textContent = "Hezký Silvestr a šťastný nový rok 2027! 🎆";
     countUp(amount, 0, state.total, 2200);
@@ -238,11 +287,15 @@ document.getElementById("reveal-close").addEventListener("click", () => {
   revealDialog.close();
   revealDialog.querySelectorAll(".confetti").forEach(c => c.remove());
 });
+// However the reveal is closed (button or Esc), the last window's finale follows.
+revealDialog.addEventListener("close", () => {
+  if (finaleNext) { finaleNext = false; showFinale(); }
+});
 document.getElementById("finale-close").addEventListener("click", () => {
   document.getElementById("finale").hidden = true;
 });
 
-// ───── 3. Loading who you are and your windows ─────
+// ───── 4. Loading who you are and your windows ─────
 
 async function refresh() {
   user = await getUser();
@@ -264,7 +317,7 @@ if (db) {
   db.auth.onAuthStateChange(() => setTimeout(refresh, 0));
 }
 
-// ───── 4. Signing in ─────
+// ───── 5. Signing in ─────
 
 let passwordMode = false;
 document.getElementById("login-mode").addEventListener("click", () => {
@@ -291,7 +344,7 @@ document.getElementById("login-form").addEventListener("submit", async event => 
   }
 });
 
-// ───── 5. Tester panel (Pavel only) ─────
+// ───── 6. Tester panel (Pavel only) ─────
 
 const themeSelect = document.getElementById("test-theme");
 let weather = { theme: "standard", temperature: null };
@@ -308,9 +361,10 @@ async function loadOverview() {
   const table = document.getElementById("overview");
   const { data, error } = await rpc("overview");
   if (error) { table.innerHTML = `<tr><td>${error}</td></tr>`; return; }
-  table.innerHTML = "<tr><th>Kdo</th><th>Otevřeno</th><th>Celkem</th></tr>" + data.map(row =>
+  table.innerHTML = "<tr><th>Kdo</th><th>Otevřeno</th><th>Celkem</th><th>2×</th></tr>" + data.map(row =>
     `<tr><td>${row.name}${row.role === "tester" ? " (test)" : ""}</td><td>${row.opened} / 31</td>` +
-    `<td>${row.role === "dana" ? "–" : kc(row.total)}</td></tr>`).join("");
+    `<td>${row.role === "dana" ? "–" : kc(row.total)}</td>` +
+    `<td>${row.role === "dana" ? "–" : row.double_used ? "použit" : "ještě má"}</td></tr>`).join("");
 }
 
 document.getElementById("tester-button").addEventListener("click", () => {
@@ -352,7 +406,7 @@ themeSelect.addEventListener("change", () => {
   applyCurrentTheme();
 });
 
-// ───── 6. Welcome note for visitors who are not signed in ─────
+// ───── 7. Welcome note for visitors who are not signed in ─────
 
 const welcomeDialog = document.getElementById("welcome");
 
@@ -371,7 +425,7 @@ document.getElementById("welcome-login").addEventListener("click", () => {
   loginDialog.showModal();
 });
 
-// ───── 7. Start ─────
+// ───── 8. Start ─────
 
 renderAll();
 refresh().then(() => {
