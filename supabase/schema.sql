@@ -339,3 +339,6 @@ revoke execute on function me(), today_for(family), view_role(family), day_for(d
   from public, anon, authenticated;
 grant execute on function get_state(), open_window(int, boolean), set_test_date(date),
   set_test_view(text), reset_my_windows(), overview() to authenticated;
+
+-- Tell the web API (PostgREST) to pick up the new or changed functions right away.
+notify pgrst, 'reload schema';
