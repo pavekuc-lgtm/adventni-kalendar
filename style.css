@@ -110,6 +110,52 @@ h1 {
 }
 .coin.used { cursor: default; }
 .coin.used .coin-spin { animation: none; filter: grayscale(1) brightness(0.85) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4)); opacity: 0.7; }
+/* Dana's wheel of fortune: the small wheel in the corner and the big one in its window. */
+.wheel-token .coin-spin svg { width: 100%; height: 100%; display: block; }
+.wheel-panel { width: min(94vw, 520px); text-align: center; position: relative; max-height: 94dvh; overflow-y: auto; padding: 18px; }
+.wheel-panel h3 { margin: 0; font-size: 26px; }
+.wheel-intro { margin: 6px 0 12px; }
+.wheel-stage {
+  position: relative;
+  width: min(78vw, 360px, 40dvh); aspect-ratio: 1;
+  margin: 0 auto;
+}
+.wheel-disc { position: absolute; inset: 0; will-change: transform; }
+.wheel-disc svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
+.wheel-pointer {
+  position: absolute; top: -8px; left: 50%; z-index: 2;
+  transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 15px solid transparent; border-right: 15px solid transparent;
+  border-top: 30px solid #c1272d;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+.wheel-hub {
+  position: absolute; left: 50%; top: 50%; z-index: 2;
+  width: 17%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; background: radial-gradient(#fff3c4, #d9a441);
+  border: 3px solid #7a5418;
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(16px, 4vw, 26px);
+}
+.wheel-legend {
+  list-style: none; padding: 0; margin: 14px 0 4px;
+  text-align: left; font-size: 14px; line-height: 1.6;
+}
+.wheel-legend .dot {
+  display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+  margin-right: 6px; vertical-align: -1px;
+}
+.wheel-win { animation: win-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1); padding: 8px 0 4px; }
+.wheel-win p { margin: 4px 0; }
+.wheel-win-label { font-size: 16px; opacity: 0.75; }
+.wheel-win-icon { font-size: 64px; line-height: 1.1; }
+.wheel-win-text { font-size: clamp(22px, 5vw, 30px); font-weight: 700; color: var(--accent); }
+.wheel-win-from { font-size: 18px; font-weight: 700; }
+.wheel-win-note { font-size: 15px; opacity: 0.8; }
+@keyframes win-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.cta:disabled { opacity: 0.5; cursor: default; }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
@@ -385,7 +431,14 @@ h1 {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.welcome { width: min(92vw, 520px); }
+.welcome { width: min(92vw, 520px); max-height: 94dvh; overflow-y: auto; }
+/* Sideways iPad: the wheel on the left, the list of prizes on the right, so it all fits. */
+@media (orientation: landscape) and (min-width: 700px) {
+  .wheel-panel { width: min(94vw, 900px); }
+  .wheel-body { display: flex; align-items: center; gap: 24px; }
+  .wheel-stage { width: min(60dvh, 400px); flex: none; margin: 8px 0; }
+  .wheel-legend { margin: 0; flex: 1; font-size: 16px; }
+}
 .welcome-tree { font-size: 44px; text-align: center; margin: 0; }
 .welcome h3 { text-align: center; }
 .welcome p, .welcome li { line-height: 1.5; }

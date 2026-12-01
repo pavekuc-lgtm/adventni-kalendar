@@ -82,6 +82,11 @@
           <span class="coin-spin"><img src="images/coin.png" alt=""><span class="coin-label">2×</span></span>
           <span class="sr-only">Zlatý peníz: dvojnásobná výhra</span>
         </button>
+        <!-- Dana's wheel of fortune: one spin per month. -->
+        <button class="coin wheel-token" id="wheel-token" type="button" hidden>
+          <span class="coin-spin" id="wheel-token-face"></span>
+          <span class="sr-only">Kolo štěstí</span>
+        </button>
         <div class="account" id="account"></div>
       </div>
     </header>
@@ -151,6 +156,31 @@
     <p class="reveal-day" id="reveal-day"></p>
     <div class="reveal-body" id="reveal-body"></div>
     <div class="row end"><button class="cta" id="reveal-close">Super!</button></div>
+  </dialog>
+
+  <!-- Dana's wheel of fortune. -->
+  <dialog id="wheel" class="panel wheel-panel">
+    <h3>Kolo štěstí</h3>
+    <p class="wheel-intro" id="wheel-intro"></p>
+    <div class="wheel-body">
+    <div class="wheel-stage" id="wheel-stage">
+      <div class="wheel-pointer" aria-hidden="true"></div>
+      <div class="wheel-disc" id="wheel-disc"></div>
+      <div class="wheel-hub" aria-hidden="true">🎄</div>
+    </div>
+    <ul class="wheel-legend" id="wheel-legend"></ul>
+    </div>
+    <div class="wheel-win" id="wheel-win" hidden>
+      <p class="wheel-win-label">Vytočila sis</p>
+      <p class="wheel-win-icon" id="wheel-win-icon"></p>
+      <p class="wheel-win-text" id="wheel-win-text"></p>
+      <p class="wheel-win-from" id="wheel-win-from"></p>
+      <p class="wheel-win-note">Den si vyber sama a domluv se. 🙂</p>
+    </div>
+    <div class="row end">
+      <button class="ghost" id="wheel-close">Zavřít</button>
+      <button class="cta" id="wheel-spin">Zatočit!</button>
+    </div>
   </dialog>
 
   <!-- The big finale after window 31. -->
