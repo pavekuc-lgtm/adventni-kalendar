@@ -103,6 +103,7 @@ function renderTop() {
     hello.textContent = "Prosinec 2026";
     total.hidden = true;
     renderCoin();
+    renderWheelToken();
     banner.textContent = "Přihlas se a otevři svoje okénko. 🎁";
     banner.hidden = false;
     return;
@@ -113,6 +114,7 @@ function renderTop() {
   total.hidden = !isChildLike();
   document.getElementById("total-amount").textContent = kc(state.total);
   renderCoin();
+  renderWheelToken();
 
   const today = state.today;
   let text = "";
@@ -190,6 +192,135 @@ coin.addEventListener("click", () => {
   } else {
     toast("Peníz si zatím schováváš.");
   }
+});
+
+// ───── 2b. Dana's wheel of fortune (once per month) ─────
+
+const wheelToken = document.getElementById("wheel-token");
+const wheelDialog = document.getElementById("wheel");
+const wheelDisc = document.getElementById("wheel-disc");
+const wheelSpinButton = document.getElementById("wheel-spin");
+// Muted Christmas colours, one per giver.
+const GIVER_COLOURS = { Rodina: "#9b2f35", Pavel: "#2f5d46", Andy: "#b0823a", Ondra: "#3e5c76", Michal: "#6b3d5e" };
+const GIVER_NAMES = { Rodina: "Celá rodina", Pavel: "Pavel", Andy: "Andy", Ondra: "Ondra", Michal: "Michal" };
+let wheelAngle = 0;     // how far the wheel has turned (degrees)
+let wheelSpinning = false;
+
+function giverColour(provider) { return GIVER_COLOURS[provider] || "#6b6b6b"; }
+
+// The wheel as a picture: one slice per prize, the first one at the top, clockwise.
+function wheelSvg(items, withLabels) {
+  const n = items.length, r = 100, slice = 360 / n;
+  const point = deg => {
+    const a = (deg - 90) * Math.PI / 180;
+    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  };
+  const slices = items.map((item, i) => {
+    const from = (i - 0.5) * slice, to = (i + 0.5) * slice;
+    const label = withLabels ? `
+      <g transform="rotate(${i * slice})">
+        <text y="-76" text-anchor="middle" dominant-baseline="central" font-size="17">${item.icon}</text>
+        <text transform="translate(0 -44) rotate(-90)" text-anchor="middle" dominant-baseline="central"
+              font-size="10" font-weight="700" fill="#fff">${escapeHtml(item.provider)}</text>
+      </g>` : "";
+    return `<path d="M0 0 L${point(from)} A${r} ${r} 0 0 1 ${point(to)} Z" fill="${giverColour(item.provider)}"
+              stroke="#f4d58d" stroke-width="${withLabels ? 1.2 : 3}"/>${label}`;
+  }).join("");
+  return `<svg viewBox="-106 -106 212 212" xmlns="http://www.w3.org/2000/svg">
+    <circle r="105" fill="#d9a441"/><circle r="101" fill="#7a5418"/>${slices}
+    ${withLabels ? "" : '<circle r="22" fill="#d9a441"/>'}</svg>`;
+}
+
+function renderWheelToken() {
+  const wheel = user && state && state.role === "dana" ? state.wheel : null;
+  wheelToken.hidden = !wheel || !wheel.items || !wheel.items.length;
+  if (wheelToken.hidden) return;
+  const face = document.getElementById("wheel-token-face");
+  if (!face.dataset.count || face.dataset.count !== String(wheel.items.length)) {
+    face.innerHTML = wheelSvg(wheel.items, false);
+    face.dataset.count = wheel.items.length;
+  }
+  wheelToken.classList.toggle("used", wheel.result != null);
+  wheelToken.title = wheel.result != null ? "Kolo štěstí: už jsi točila" : "Kolo štěstí: jedno zatočení za celý měsíc";
+}
+
+function wheelItem(id) { return state.wheel.items.find(item => item.id === id); }
+
+function showWheelWin(item) {
+  document.getElementById("wheel-win-icon").textContent = item.icon;
+  document.getElementById("wheel-win-text").textContent = item.text;
+  document.getElementById("wheel-win-from").textContent = `Dárek od: ${GIVER_NAMES[item.provider] || item.provider}`;
+  document.getElementById("wheel-win-from").style.color = giverColour(item.provider);
+  document.getElementById("wheel-win").hidden = false;
+}
+
+function openWheel() {
+  const wheel = state.wheel;
+  const used = wheel.result != null;
+  const intro = document.getElementById("wheel-intro");
+  document.getElementById("wheel-win").hidden = true;
+  wheelDialog.querySelectorAll(".confetti").forEach(c => c.remove());
+  document.getElementById("wheel-stage").hidden = used;
+  document.getElementById("wheel-legend").hidden = used;
+  wheelSpinButton.hidden = used;
+  if (used) {
+    intro.textContent = "Kolem už se letos točilo. Tohle sis vytočila:";
+    showWheelWin(wheelItem(wheel.result) || { icon: "🎁", text: "?", provider: "" });
+  } else {
+    wheelDisc.innerHTML = wheelSvg(wheel.items, true);
+    wheelDisc.style.transition = "none";
+    wheelDisc.style.transform = `rotate(${wheelAngle}deg)`;
+    document.getElementById("wheel-legend").innerHTML = wheel.items.map(item =>
+      `<li><span class="dot" style="background:${giverColour(item.provider)}"></span>${item.icon} ` +
+      `<b>${escapeHtml(GIVER_NAMES[item.provider] || item.provider)}:</b> ${escapeHtml(item.text)}</li>`).join("");
+    const open = Boolean(state.today_day);
+    wheelSpinButton.disabled = !open;
+    intro.textContent = open
+      ? "Zatočit můžeš jen jednou za celý měsíc. Co si vytočíš, to dostaneš v den, který si sama vybereš."
+      : "Kolem jde zatočit od 1. do 31. prosince 2026.";
+  }
+  wheelDialog.showModal();
+}
+
+wheelToken.addEventListener("click", () => { unlockAudio(); if (state && state.wheel) openWheel(); });
+document.getElementById("wheel-close").addEventListener("click", () => { if (!wheelSpinning) wheelDialog.close(); });
+wheelDialog.addEventListener("cancel", event => { if (wheelSpinning) event.preventDefault(); });
+
+wheelSpinButton.addEventListener("click", async () => {
+  if (wheelSpinning) return;
+  unlockAudio();
+  wheelSpinning = true;
+  wheelSpinButton.disabled = true;
+  const { data: prize, error } = await rpc("spin_wheel");
+  if (error) { wheelSpinning = false; wheelSpinButton.disabled = false; toast(error, true); return; }
+
+  // Turn so that the prize's slice ends up under the pointer at the top, after a few full turns.
+  const items = state.wheel.items, slice = 360 / items.length;
+  const index = Math.max(0, items.findIndex(item => item.id === prize));
+  const wobble = (Math.random() - 0.5) * slice * 0.6;
+  const target = -(index * slice) - wobble;
+  const current = ((wheelAngle % 360) + 360) % 360;
+  wheelAngle = wheelAngle - current + 360 * 6 + (((target % 360) + 360) % 360);
+  void wheelDisc.offsetWidth;
+  wheelDisc.style.transition = "transform 6s cubic-bezier(0.12, 0.6, 0.1, 1)";
+  wheelDisc.style.transform = `rotate(${wheelAngle}deg)`;
+
+  setTimeout(() => {
+    state.wheel.result = prize;
+    wheelSpinButton.hidden = true;
+    playFanfare();
+    showWheelWin(wheelItem(prize));
+    confetti(wheelDialog, 90);
+    renderWheelToken();
+    // A moment later the wheel goes away and only the prize stays.
+    setTimeout(() => {
+      document.getElementById("wheel-stage").hidden = true;
+      document.getElementById("wheel-legend").hidden = true;
+      wheelSpinButton.hidden = true;
+      document.getElementById("wheel-intro").textContent = "Gratulujeme! 🎉";
+      wheelSpinning = false;
+    }, 2500);
+  }, 6200);
 });
 
 // ───── 3. Opening a window ─────
@@ -361,10 +492,10 @@ async function loadOverview() {
   const table = document.getElementById("overview");
   const { data, error } = await rpc("overview");
   if (error) { table.innerHTML = `<tr><td>${error}</td></tr>`; return; }
-  table.innerHTML = "<tr><th>Kdo</th><th>Otevřeno</th><th>Celkem</th><th>2×</th></tr>" + data.map(row =>
+  table.innerHTML = "<tr><th>Kdo</th><th>Otevřeno</th><th>Celkem</th><th>2× / kolo</th></tr>" + data.map(row =>
     `<tr><td>${row.name}${row.role === "tester" ? " (test)" : ""}</td><td>${row.opened} / 31</td>` +
     `<td>${row.role === "dana" ? "–" : kc(row.total)}</td>` +
-    `<td>${row.role === "dana" ? "–" : row.double_used ? "použit" : "ještě má"}</td></tr>`).join("");
+    `<td>${row.role === "dana" ? escapeHtml(row.wheel || "ještě netočila") : row.double_used ? "použit" : "ještě má"}</td></tr>`).join("");
 }
 
 document.getElementById("tester-button").addEventListener("click", () => {

@@ -4,6 +4,8 @@ Rodinný adventně-novoroční kalendář na celý prosinec 2026. Každý den se
 děti v něm najdou částku v Kč (celkem 3 000 Kč za měsíc), Dana milé přání.
 Každé dítě má navíc jeden zlatý peníz 2×: když na něj klepne před otevřením okénka,
 výhra v tom okénku se zdvojnásobí. Jde použít jen jednou za měsíc.
+Dana má místo peníze kolo štěstí: jednou za měsíc si vytočí jednu z činností, které jí rodina daruje.
+Texty na kole jsou jen v databázi (tabulka `wheel_items`), ne v tomhle repozitáři.
 
 Stejná technika jako Lunch coach: čisté HTML, CSS a JavaScript, data a přihlášení v Supabase, web na Netlify.
 

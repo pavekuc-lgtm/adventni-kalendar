@@ -112,6 +112,35 @@ function playJingle() {
 }
 
 // A short "ding" when a window opens.
+// A short brass fanfare for the wheel of fortune.
+function playFanfare() {
+  unlockAudio();
+  if (!audio) return;
+  const t = audio.currentTime + 0.05;
+  const N = { G4: 392, C5: 523.25, E5: 659.25, G5: 783.99, C6: 1046.5 };
+  const notes = [["G4", 0, 0.14], ["G4", 0.16, 0.14], ["G4", 0.32, 0.14], ["C5", 0.5, 0.5],
+                 ["G4", 1.05, 0.22], ["C5", 1.3, 0.22], ["E5", 1.55, 0.22], ["G5", 1.8, 1.6]];
+  for (const [note, at, len] of notes) brass(N[note], t + at, len);
+  for (const note of ["C5", "E5", "C6"]) brass(N[note], t + 1.8, 1.6, 0.05);
+}
+function brass(frequency, start, length, volume = 0.09) {
+  const osc = audio.createOscillator();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.value = frequency;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(frequency * 2, start);
+  filter.frequency.linearRampToValueAtTime(frequency * 6, start + 0.08);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.04);
+  gain.gain.setValueAtTime(volume, start + length * 0.7);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  osc.connect(filter).connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(start + length + 0.05);
+}
+
 function playDing() {
   unlockAudio();
   if (!audio) return;

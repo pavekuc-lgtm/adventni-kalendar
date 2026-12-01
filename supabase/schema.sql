@@ -28,6 +28,17 @@ alter table family add column if not exists test_view text not null default 'chi
 -- The 2× coin: every child (and the tester) may double one window per month.
 alter table family add column if not exists double_used boolean not null default false;
 
+-- Dana's wheel of fortune: one spin per month. The prize is drawn here in
+-- the database (wheel_item), the page only animates the wheel to it.
+create table if not exists wheel_items (
+  id       int primary key,              -- position on the wheel, 1, 2, 3… clockwise
+  provider text not null,                -- who gives it: Rodina, Pavel, Andy, Ondra, Michal
+  text     text not null,                -- what Dana gets
+  icon     text not null default '🎁'
+);
+alter table family add column if not exists wheel_item int;
+alter table family add column if not exists wheel_at timestamptz;
+
 -- One row = one window of one person. Children (and the tester) have an
 -- amount; Dana's rows have none, her windows show a wish instead.
 create table if not exists windows (
@@ -61,7 +72,8 @@ alter table family       enable row level security;
 alter table windows      enable row level security;
 alter table wishes       enable row level security;
 alter table special_days enable row level security;
-revoke all on family, windows, wishes, special_days from anon, authenticated;
+alter table wheel_items  enable row level security;
+revoke all on family, windows, wishes, special_days, wheel_items from anon, authenticated;
 
 -- ─────────────────────── Only family may sign up ───────────────────────
 
@@ -238,6 +250,11 @@ begin
                                     then (select text from wishes where day = w.day) end
                    ) order by w.day), '[]'::json)
                    from windows w where w.email = m.email),
+    'wheel',     case when view_role(m) = 'dana' then json_build_object(
+                   'items',  (select coalesce(json_agg(json_build_object(
+                                'id', i.id, 'provider', i.provider, 'text', i.text, 'icon', i.icon
+                              ) order by i.id), '[]'::json) from wheel_items i),
+                   'result', m.wheel_item) end,
     'special',   (select case when m.name = any (coalesce(s.birthday_names, '{}'))
                               then coalesce(s.birthday_message, s.message)
                               else s.message end
@@ -312,7 +329,24 @@ declare m family := me();
 begin
   if m.role <> 'tester' then raise exception 'only_tester'; end if;
   update windows set opened_at = null, doubled = false where email = m.email;
-  update family set double_used = false where email = m.email;
+  update family set double_used = false, wheel_item = null, wheel_at = null where email = m.email;
+end $$;
+
+-- Dana: spin the wheel of fortune. Once per month, only in December.
+-- Returns the id of the prize; the page turns the wheel to it.
+create or replace function spin_wheel() returns int
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  m family := me();
+  prize int;
+begin
+  if view_role(m) <> 'dana' then raise exception 'only_dana'; end if;
+  if day_for(today_for(m)) is null then raise exception 'wheel_closed'; end if;
+  if m.wheel_item is not null then raise exception 'wheel_used'; end if;
+  select id into prize from wheel_items order by random() limit 1;
+  if prize is null then raise exception 'wheel_empty'; end if;
+  update family set wheel_item = prize, wheel_at = now() where email = m.email;
+  return prize;
 end $$;
 
 -- Tester only: how is everybody doing?
@@ -326,7 +360,8 @@ begin
             'role',   f.role,
             'opened', (select count(*) from windows w where w.email = f.email and w.opened_at is not null),
             'total',  (select coalesce(sum(won(w)), 0) from windows w where w.email = f.email and w.opened_at is not null),
-            'double_used', f.double_used
+            'double_used', f.double_used,
+            'wheel', (select i.provider || ': ' || i.text from wheel_items i where i.id = f.wheel_item)
           ) order by (f.role = 'tester'), (f.role = 'dana'), f.name)
           from family f);
 end $$;
@@ -335,10 +370,11 @@ end $$;
 -- the helpers and the draw for nobody on the web.
 revoke execute on function me(), today_for(family), view_role(family), day_for(date), won(windows),
   draw_one_plan(), draw_prizes(boolean), only_family_signup(), get_state(), open_window(int, boolean),
-  set_test_date(date), set_test_view(text), reset_my_windows(), overview()
+  set_test_date(date), set_test_view(text), reset_my_windows(), overview(),
+  spin_wheel()
   from public, anon, authenticated;
 grant execute on function get_state(), open_window(int, boolean), set_test_date(date),
-  set_test_view(text), reset_my_windows(), overview() to authenticated;
+  set_test_view(text), reset_my_windows(), overview(), spin_wheel() to authenticated;
 
 -- Tell the web API (PostgREST) to pick up the new or changed functions right away.
 notify pgrst, 'reload schema';
