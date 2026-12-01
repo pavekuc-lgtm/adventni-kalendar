@@ -162,10 +162,13 @@
   <dialog id="wheel" class="panel wheel-panel">
     <h3>Kolo štěstí</h3>
     <p class="wheel-intro" id="wheel-intro"></p>
+    <div class="wheel-body">
     <div class="wheel-stage" id="wheel-stage">
       <div class="wheel-pointer" aria-hidden="true"></div>
       <div class="wheel-disc" id="wheel-disc"></div>
       <div class="wheel-hub" aria-hidden="true">🎄</div>
+    </div>
+    <ul class="wheel-legend" id="wheel-legend"></ul>
     </div>
     <div class="wheel-win" id="wheel-win" hidden>
       <p class="wheel-win-label">Vytočila sis</p>
@@ -174,7 +177,6 @@
       <p class="wheel-win-from" id="wheel-win-from"></p>
       <p class="wheel-win-note">Den si vyber sama a domluv se. 🙂</p>
     </div>
-    <ul class="wheel-legend" id="wheel-legend"></ul>
     <div class="row end">
       <button class="ghost" id="wheel-close">Zavřít</button>
       <button class="cta" id="wheel-spin">Zatočit!</button>
