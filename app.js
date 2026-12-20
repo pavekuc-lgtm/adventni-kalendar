@@ -332,7 +332,9 @@ wheelSpinButton.addEventListener("click", async () => {
 // How it ends is decided in the database (play_bonus); the page only plays it out.
 
 const slotDialog = document.getElementById("slot");
-const SYMBOLS = ["💻", "📱", "🎄", "⭐", "🎁", "🔔", "🍪"];
+// The winning symbol: a computer and a phone in one picture (the prize is for either).
+const DEVICES = '<img class="slot-devices" src="images/devices.svg" alt="počítač nebo mobil">';
+const SYMBOLS = [DEVICES, "🎄", "⭐", "🎁", "🔔", "🍪"];
 const MULTIPLIERS = [1, 2, 5, 10];
 const SYMBOL_H = 1;       // reels are measured in "symbols": the strip moves by whole symbols
 let slotPlay = null;      // { steps, amount, total } from the database
@@ -422,21 +424,13 @@ async function pullLever() {
   if (step.kind === "reels") {
     // A win shows three of a kind; "nothing" (0) shows two matching and a runaway third.
     const win = step.value > 0;
-    const main = win ? SYMBOLS[Math.floor(Math.random() * 2)] : "💻";   // 💻 or 📱 when winning
-    const faces = win ? [main, main, main] : ["💻", "💻", "📱"];
+    const faces = win ? [DEVICES, DEVICES, DEVICES] : [DEVICES, DEVICES, "🎄"];
     await Promise.all(faces.map((face, i) => spinReel(reels[i], SYMBOLS, face, 24 + i * 8, 1400 + i * 700)));
     slotAmount += step.value;
   } else {
-    // The multiplier reel. On the last pull it stops on ×5 first, waits… and clicks over to its value.
+    // The multiplier reel stops straight on its value; the last pull spins longer for suspense.
     const target = step.value;
-    const tease = last && target === 10 ? 5 : null;
-    const first = tease ?? target;
-    await spinReel(multiReel, MULTIPLIERS.map(multiLabel), multiLabel(first), 30, 3200);
-    if (tease) {
-      note.textContent = "…";
-      await new Promise(r => setTimeout(r, 900));
-      await spinReel(multiReel, [multiLabel(5)], multiLabel(target), 2, 450);
-    }
+    await spinReel(multiReel, MULTIPLIERS.map(multiLabel), multiLabel(target), last ? 44 : 30, last ? 4800 : 3200);
     slotAmount *= target;
   }
 
