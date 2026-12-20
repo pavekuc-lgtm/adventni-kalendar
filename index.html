@@ -184,6 +184,18 @@
   </dialog>
 
   <!-- The Christmas slot machine (children, after window 24). -->
+  <!-- Christmas Eve: a short greeting before the slot machine. -->
+  <dialog id="slot-intro" class="panel slot-panel slot-intro">
+    <p class="slot-lights" aria-hidden="true">✦ ✦ ✦ ✦ ✦ ✦ ✦</p>
+    <p class="slot-intro-icon" aria-hidden="true">🎄</p>
+    <h3 id="slot-intro-title">Veselé Vánoce!</h3>
+    <p>Dnes je Štědrý den, a to je v kalendáři mimořádný den. Proto dnes dostáváš <strong>mimořádnou šanci</strong>: zahraješ si na vánočním automatu o příspěvek na elektroniku, <strong>počítač nebo mobil</strong>, podle toho, co si vybereš.</p>
+    <p>Přeju Ti krásné Vánoce plné klidu, dobrého jídla a radosti z dárků. ❤️<br><em>Táta</em></p>
+    <div class="row end">
+      <button class="cta" id="slot-intro-go">🎰 Jdu to zkusit!</button>
+    </div>
+  </dialog>
+
   <dialog id="slot" class="panel slot-panel">
     <p class="slot-lights" aria-hidden="true">✦ ✦ ✦ ✦ ✦ ✦ ✦</p>
     <h3>Vánoční automat</h3>
@@ -203,7 +215,6 @@
     <p class="slot-note" id="slot-note">Zatáhni za páku a uvidíš!</p>
     <p class="slot-tokens" id="slot-tokens"></p>
     <div class="row end">
-      <button class="ghost" id="slot-later">Později</button>
       <button class="cta slot-pull" id="slot-pull">🎰 Zatáhnout za páku</button>
       <button class="cta" id="slot-done" hidden>Super!</button>
     </div>

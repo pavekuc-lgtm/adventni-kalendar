@@ -391,7 +391,6 @@ function openSlot() {
   document.getElementById("slot-pull").hidden = false;
   document.getElementById("slot-pull").disabled = false;
   document.getElementById("slot-done").hidden = true;
-  document.getElementById("slot-later").hidden = false;
   updateTokens();
   slotDialog.showModal();
 }
@@ -402,7 +401,6 @@ async function pullLever() {
   slotBusy = true;
   const button = document.getElementById("slot-pull");
   button.disabled = true;
-  document.getElementById("slot-later").hidden = true;
   const note = document.getElementById("slot-note");
   const amountBox = document.getElementById("slot-amount");
 
@@ -454,11 +452,19 @@ async function pullLever() {
 
 document.getElementById("slot-pull").addEventListener("click", pullLever);
 document.getElementById("slot-done").addEventListener("click", () => slotDialog.close());
-document.getElementById("slot-later").addEventListener("click", () => slotDialog.close());
 slotDialog.addEventListener("cancel", event => {
-  // Escape only closes the machine before the first pull or after the last one.
-  if (slotBusy || (slotPlay && slotStep < slotPlay.steps.length)) event.preventDefault();
+  // Escape only closes the machine once the game is over.
+  if (!slotPlay || slotStep < slotPlay.steps.length) event.preventDefault();
 });
+
+// Christmas Eve greeting shown first; its button opens the machine.
+const slotIntro = document.getElementById("slot-intro");
+function openSlotIntro() {
+  document.getElementById("slot-intro-title").textContent = `Veselé Vánoce, ${state.vocative}!`;
+  slotIntro.showModal();
+}
+slotIntro.addEventListener("cancel", event => event.preventDefault());
+document.getElementById("slot-intro-go").addEventListener("click", () => { slotIntro.close(); openSlot(); });
 slotDialog.addEventListener("close", () => {
   document.getElementById("slot-pull").textContent = "🎰 Zatáhnout za páku";
 });
@@ -481,7 +487,7 @@ async function tapDoor(door, day) {
   }
   if (status === "open") {
     // Window 24 is the way back to the slot machine if it hasn't been played yet.
-    if (day === 24 && state.bonus && state.bonus.ready) openSlot();
+    if (day === 24 && state.bonus && state.bonus.ready) openSlotIntro();
     else showReveal(day, false);
     return;
   }
@@ -572,7 +578,7 @@ document.getElementById("reveal-close").addEventListener("click", () => {
 // However the reveal is closed (button or Esc), the last window's finale follows.
 revealDialog.addEventListener("close", () => {
   if (finaleNext) { finaleNext = false; showFinale(); }
-  if (slotNext) { slotNext = false; openSlot(); }
+  if (slotNext) { slotNext = false; openSlotIntro(); }
 });
 document.getElementById("finale-close").addEventListener("click", () => {
   document.getElementById("finale").hidden = true;
