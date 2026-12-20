@@ -39,6 +39,24 @@ create table if not exists wheel_items (
 alter table family add column if not exists wheel_item int;
 alter table family add column if not exists wheel_at timestamptz;
 
+-- The Christmas slot machine (children, after window 24). How each pull of
+-- the lever ends is set in the private setup file, not here, so the outcome
+-- stays a surprise even for someone reading this public code.
+--   kind 'reels': three symbols line up and the child gets `value` Kč;
+--   kind 'multiplier': the multiplier reel stops on ×`value`.
+create table if not exists bonus_steps (
+  step  int primary key,
+  kind  text not null check (kind in ('reels', 'multiplier')),
+  value int  not null,
+  note  text not null default ''
+);
+-- who: the child's name for a sequence of their own; '' = everyone else.
+alter table bonus_steps add column if not exists who text not null default '';
+alter table bonus_steps drop constraint if exists bonus_steps_pkey;
+create unique index if not exists bonus_steps_who_step on bonus_steps (who, step);
+alter table family add column if not exists bonus_amount int;     -- null = not played yet
+alter table family add column if not exists bonus_at timestamptz;
+
 -- One row = one window of one person. Children (and the tester) have an
 -- amount; Dana's rows have none, her windows show a wish instead.
 create table if not exists windows (
@@ -73,7 +91,8 @@ alter table windows      enable row level security;
 alter table wishes       enable row level security;
 alter table special_days enable row level security;
 alter table wheel_items  enable row level security;
-revoke all on family, windows, wishes, special_days, wheel_items from anon, authenticated;
+alter table bonus_steps  enable row level security;
+revoke all on family, windows, wishes, special_days, wheel_items, bonus_steps from anon, authenticated;
 
 -- ─────────────────────── Only family may sign up ───────────────────────
 
@@ -120,6 +139,29 @@ $$;
 create or replace function won(w windows) returns int
 language sql immutable as $$
   select w.amount * case when w.doubled then 2 else 1 end;
+$$;
+
+-- Everything a person has won: opened windows plus the slot machine.
+create or replace function total_for(m family) returns int
+language sql stable security definer set search_path = public as $$
+  select (select coalesce(sum(won(w)), 0) from windows w
+           where w.email = m.email and w.opened_at is not null)::int
+         + coalesce(m.bonus_amount, 0);
+$$;
+
+-- Whose sequence of the slot machine this person plays: their own, if there is one.
+create or replace function bonus_who(m family) returns text
+language sql stable security definer set search_path = public as $$
+  select case when exists (select 1 from bonus_steps where who = m.name) then m.name else '' end;
+$$;
+
+-- May this person play the slot machine now? Children only, once window 24 is open.
+create or replace function bonus_ready(m family) returns boolean
+language sql stable security definer set search_path = public as $$
+  select view_role(m) <> 'dana'
+     and m.bonus_amount is null
+     and exists (select 1 from windows where email = m.email and day = 24 and opened_at is not null)
+     and exists (select 1 from bonus_steps where who = bonus_who(m));
 $$;
 
 -- Which window number is "today"? null outside 1–31 December 2026.
@@ -184,7 +226,7 @@ begin
   end if;
 
   delete from windows;
-  update family set double_used = false;
+  update family set double_used = false, bonus_amount = null, bonus_at = null;
 
   -- Dana: 31 windows without money.
   insert into windows (email, day)
@@ -239,8 +281,8 @@ begin
     'today_day', d,
     'test_date', m.test_date,
     'double_used', m.double_used,
-    'total',     (select coalesce(sum(won(w)), 0) from windows w
-                   where w.email = m.email and w.opened_at is not null),
+    'total',     total_for(m),
+    'bonus',     json_build_object('ready', bonus_ready(m), 'amount', m.bonus_amount),
     'windows',   (select coalesce(json_agg(json_build_object(
                      'day',    w.day,
                      'opened', w.opened_at is not null,
@@ -299,8 +341,8 @@ begin
     'doubled', w.doubled,
     'double_used', (select double_used from family where email = m.email),
     'wish',   case when view_role(m) = 'dana' then (select text from wishes where day = w.day) end,
-    'total',  (select coalesce(sum(won(x)), 0) from windows x
-                where x.email = m.email and x.opened_at is not null)
+    'total',  total_for((select f from family f where f.email = m.email)),
+    'bonus_ready', bonus_ready((select f from family f where f.email = m.email))
   );
 end $$;
 
@@ -329,7 +371,31 @@ declare m family := me();
 begin
   if m.role <> 'tester' then raise exception 'only_tester'; end if;
   update windows set opened_at = null, doubled = false where email = m.email;
-  update family set double_used = false, wheel_item = null, wheel_at = null where email = m.email;
+  update family set double_used = false, wheel_item = null, wheel_at = null,
+                    bonus_amount = null, bonus_at = null where email = m.email;
+end $$;
+
+-- Children: play the Christmas slot machine (once, after opening window 24).
+-- Returns how every pull of the lever ends and the final prize; it is saved
+-- at once, so closing the page halfway changes nothing.
+create or replace function play_bonus() returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  m family := me();
+  amount int := 0;
+  s bonus_steps;
+  mine text := bonus_who(m);
+begin
+  if not bonus_ready(m) then raise exception 'bonus_not_ready'; end if;
+  for s in select * from bonus_steps where who = mine order by step loop
+    amount := case s.kind when 'reels' then amount + s.value else amount * s.value end;
+  end loop;
+  update family set bonus_amount = amount, bonus_at = now() where email = m.email;
+  return json_build_object(
+    'steps',  (select json_agg(json_build_object('kind', kind, 'value', value, 'note', note) order by step)
+                 from bonus_steps where who = mine),
+    'amount', amount,
+    'total',  total_for((select f from family f where f.email = m.email)));
 end $$;
 
 -- Dana: spin the wheel of fortune. Once per month, only in December.
@@ -359,7 +425,8 @@ begin
             'name',   f.name,
             'role',   f.role,
             'opened', (select count(*) from windows w where w.email = f.email and w.opened_at is not null),
-            'total',  (select coalesce(sum(won(w)), 0) from windows w where w.email = f.email and w.opened_at is not null),
+            'total',  total_for(f),
+            'bonus',  f.bonus_amount,
             'double_used', f.double_used,
             'wheel', (select i.provider || ': ' || i.text from wheel_items i where i.id = f.wheel_item)
           ) order by (f.role = 'tester'), (f.role = 'dana'), f.name)
@@ -371,10 +438,10 @@ end $$;
 revoke execute on function me(), today_for(family), view_role(family), day_for(date), won(windows),
   draw_one_plan(), draw_prizes(boolean), only_family_signup(), get_state(), open_window(int, boolean),
   set_test_date(date), set_test_view(text), reset_my_windows(), overview(),
-  spin_wheel()
+  spin_wheel(), total_for(family), bonus_ready(family), bonus_who(family), play_bonus()
   from public, anon, authenticated;
 grant execute on function get_state(), open_window(int, boolean), set_test_date(date),
-  set_test_view(text), reset_my_windows(), overview(), spin_wheel() to authenticated;
+  set_test_view(text), reset_my_windows(), overview(), spin_wheel(), play_bonus() to authenticated;
 
 -- Tell the web API (PostgREST) to pick up the new or changed functions right away.
 notify pgrst, 'reload schema';

@@ -141,6 +141,21 @@ function brass(frequency, start, length, volume = 0.09) {
   osc.stop(start + length + 0.05);
 }
 
+// One click of a spinning reel.
+function playTick() {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = "square";
+  osc.frequency.value = 1800;
+  gain.gain.setValueAtTime(0.03, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.04);
+}
+
 function playDing() {
   unlockAudio();
   if (!audio) return;

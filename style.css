@@ -156,6 +156,52 @@ h1 {
 @keyframes win-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .cta:disabled { opacity: 0.5; cursor: default; }
 
+/* The Christmas slot machine. */
+.panel.slot-panel {
+  --cell: min(clamp(56px, 11dvh, 92px), (94vw - 96px) / 4.1);
+  width: min(94vw, 520px); max-height: 96dvh; overflow-y: auto;
+  text-align: center; position: relative;
+  background: linear-gradient(#3d0b12, #1d0508); color: #fff3d6;
+  border: 4px solid #d9a441;
+}
+.slot-panel h3 {
+  margin: 0; font-size: clamp(26px, 5vw, 34px); color: #f4c95d;
+  font-family: "Mountains of Christmas", "Outfit", cursive;
+  text-shadow: 0 0 12px rgba(244, 201, 93, 0.6);
+}
+.slot-sub { margin: 2px 0 12px; opacity: 0.85; }
+.slot-lights { margin: 0; letter-spacing: 6px; color: #f4c95d; animation: lights 1s steps(2) infinite; }
+@keyframes lights { 50% { color: #c1272d; } }
+.slot-machine {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  background: #d9a441; border-radius: 18px; padding: 12px;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.slot-reels { display: flex; gap: 6px; }
+.reel {
+  width: calc(var(--cell) * 0.95); height: var(--cell);
+  overflow: hidden; background: #fffaf2; border-radius: 10px;
+  box-shadow: inset 0 8px 10px -6px rgba(0, 0, 0, 0.45), inset 0 -8px 10px -6px rgba(0, 0, 0, 0.45);
+}
+.strip { will-change: transform; }
+.strip span {
+  display: flex; align-items: center; justify-content: center;
+  height: var(--cell); font-size: calc(var(--cell) * 0.55); line-height: 1;
+}
+.slot-devices { width: 88%; height: auto; display: block; }
+.slot-multi { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.slot-multi-label { font-size: 12px; font-weight: 700; color: #5a3a08; text-transform: uppercase; }
+.reel-multi { width: calc(var(--cell) * 1.25); background: #2f5d46; }
+.reel-multi .strip span { font-size: calc(var(--cell) * 0.42); font-weight: 800; color: #ffe08a; }
+.slot-amount {
+  margin: 14px 0 0; font-size: clamp(40px, 9vw, 60px); font-weight: 800; color: #f4c95d;
+}
+.slot-note { margin: 4px 0; min-height: 1.4em; font-size: 18px; font-weight: 600; }
+.slot-tokens { margin: 2px 0 8px; min-height: 1.2em; }
+.slot-panel .ghost { color: #fff3d6; border-color: #fff3d6; }
+.slot-panel.jackpot .slot-amount { animation: jackpot 0.8s ease-in-out 4; text-shadow: 0 0 24px rgba(255, 220, 120, 0.9); }
+@keyframes jackpot { 50% { transform: scale(1.12); } }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;

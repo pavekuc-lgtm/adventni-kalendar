@@ -10,7 +10,8 @@ const BIG_DAYS = [1, 24, 31];
 let user = null;    // who is signed in (Supabase user), or null
 let state = null;   // what get_state() returned: name, role, today, windows…
 let doubleArmed = false;   // the child tapped the 2× coin; the next window opened counts twice
-let finaleNext = false;    // show the finale after the last window's reveal is closed
+let finaleNext = false;
+let slotNext = false;      // open the slot machine after window 24's reveal is closed    // show the finale after the last window's reveal is closed
 
 const grid = document.getElementById("grid");
 const loginDialog = document.getElementById("login");
@@ -132,6 +133,10 @@ function renderTop() {
                                 `Čeká na tebe i ${missed} starších okének.`;
       text = text ? `${text} ${note}` : note;
     }
+  }
+  if (state.bonus && state.bonus.ready) {
+    const note = "🎰 V okénku 24 na tebe čeká vánoční automat!";
+    text = text ? `${text} ${note}` : note;
   }
   if (text) { banner.textContent = text; banner.hidden = false; }
 }
@@ -323,6 +328,141 @@ wheelSpinButton.addEventListener("click", async () => {
   }, 6200);
 });
 
+// ───── 2c. The Christmas slot machine (children, after window 24) ─────
+// How it ends is decided in the database (play_bonus); the page only plays it out.
+
+const slotDialog = document.getElementById("slot");
+// The winning symbol: a computer and a phone in one picture (the prize is for either).
+const DEVICES = '<img class="slot-devices" src="images/devices.svg" alt="počítač nebo mobil">';
+const SYMBOLS = [DEVICES, "🎄", "⭐", "🎁", "🔔", "🍪"];
+const MULTIPLIERS = [1, 2, 5, 10];
+const SYMBOL_H = 1;       // reels are measured in "symbols": the strip moves by whole symbols
+let slotPlay = null;      // { steps, amount, total } from the database
+let slotStep = 0;
+let slotAmount = 0;
+let slotBusy = false;
+
+const reels = [...slotDialog.querySelectorAll(".slot-reels .reel")];
+const multiReel = slotDialog.querySelector(".reel-multi");
+
+function multiLabel(m) { return `×${m}`; }
+
+// Fill a reel with `count` random symbols that end on `last`, and put it back to the top.
+function loadReel(reel, items, last, count) {
+  const strip = reel.querySelector(".strip");
+  const cells = [];
+  for (let i = 0; i < count - 1; i++) cells.push(items[Math.floor(Math.random() * items.length)]);
+  cells.push(last);
+  strip.innerHTML = cells.map(c => `<span>${c}</span>`).join("");
+  strip.style.transition = "none";
+  strip.style.transform = "translateY(0)";
+  void strip.offsetWidth;
+  return strip;
+}
+
+// Spin one reel down to its last symbol over `ms` milliseconds, clicking as it goes.
+function spinReel(reel, items, last, count, ms) {
+  const strip = loadReel(reel, items, last, count);
+  strip.style.transition = `transform ${ms}ms cubic-bezier(0.15, 0.6, 0.25, 1)`;
+  strip.style.transform = `translateY(calc(-${count - 1} * var(--cell)))`;
+  const ticks = setInterval(playTick, 70);
+  return new Promise(done => setTimeout(() => { clearInterval(ticks); playDing(); done(); }, ms));
+}
+
+function setMultiplier(m) {
+  const strip = loadReel(multiReel, [m], m, 1);
+  strip.innerHTML = `<span>${multiLabel(m)}</span>`;
+}
+
+function updateTokens() {
+  const left = slotPlay ? slotPlay.steps.length - slotStep : null;
+  document.getElementById("slot-tokens").textContent =
+    left == null ? "" : left === 0 ? "" : `Žetony: ${"🪙".repeat(left)}`;
+}
+
+function openSlot() {
+  slotPlay = null; slotStep = 0; slotAmount = 0; slotBusy = false;
+  slotDialog.querySelectorAll(".confetti").forEach(c => c.remove());
+  slotDialog.classList.remove("jackpot");
+  reels.forEach((r, i) => loadReel(r, SYMBOLS, SYMBOLS[i], 1));
+  setMultiplier(1);
+  document.getElementById("slot-amount").textContent = kc(0);
+  document.getElementById("slot-note").textContent = "Zatáhni za páku a uvidíš, co padne!";
+  document.getElementById("slot-pull").hidden = false;
+  document.getElementById("slot-pull").disabled = false;
+  document.getElementById("slot-done").hidden = true;
+  document.getElementById("slot-later").hidden = false;
+  updateTokens();
+  slotDialog.showModal();
+}
+
+async function pullLever() {
+  if (slotBusy) return;
+  unlockAudio();
+  slotBusy = true;
+  const button = document.getElementById("slot-pull");
+  button.disabled = true;
+  document.getElementById("slot-later").hidden = true;
+  const note = document.getElementById("slot-note");
+  const amountBox = document.getElementById("slot-amount");
+
+  if (!slotPlay) {
+    const { data, error } = await rpc("play_bonus");
+    if (error) { slotBusy = false; slotDialog.close(); toast(error, true); await refresh(); return; }
+    slotPlay = data;
+    state.bonus = { ready: false, amount: data.amount };
+    state.total = data.total;
+  }
+
+  const step = slotPlay.steps[slotStep];
+  const last = slotStep === slotPlay.steps.length - 1;
+  slotStep++;
+  updateTokens();
+  note.textContent = "Točí se…";
+  const before = slotAmount;
+
+  if (step.kind === "reels") {
+    // A win shows three of a kind; "nothing" (0) shows two matching and a runaway third.
+    const win = step.value > 0;
+    const faces = win ? [DEVICES, DEVICES, DEVICES] : [DEVICES, DEVICES, "🎄"];
+    await Promise.all(faces.map((face, i) => spinReel(reels[i], SYMBOLS, face, 24 + i * 8, 1400 + i * 700)));
+    slotAmount += step.value;
+  } else {
+    // The multiplier reel stops straight on its value; the last pull spins longer for suspense.
+    const target = step.value;
+    await spinReel(multiReel, MULTIPLIERS.map(multiLabel), multiLabel(target), last ? 44 : 30, last ? 4800 : 3200);
+    slotAmount *= target;
+  }
+
+  if (slotAmount !== before) countUp(amountBox, before, slotAmount, last ? 1800 : 900);
+  note.textContent = step.note || "";
+  if (last) {
+    slotDialog.classList.add("jackpot");
+    playFanfare();
+    confetti(slotDialog, 140);
+    button.hidden = true;
+    document.getElementById("slot-done").hidden = false;
+    const totalBox = document.getElementById("total-amount");
+    countUp(totalBox, state.total - slotPlay.amount, state.total, 2000);
+    renderTop();
+  } else {
+    button.textContent = "🎰 Zatáhnout znovu";
+    button.disabled = false;
+  }
+  slotBusy = false;
+}
+
+document.getElementById("slot-pull").addEventListener("click", pullLever);
+document.getElementById("slot-done").addEventListener("click", () => slotDialog.close());
+document.getElementById("slot-later").addEventListener("click", () => slotDialog.close());
+slotDialog.addEventListener("cancel", event => {
+  // Escape only closes the machine before the first pull or after the last one.
+  if (slotBusy || (slotPlay && slotStep < slotPlay.steps.length)) event.preventDefault();
+});
+slotDialog.addEventListener("close", () => {
+  document.getElementById("slot-pull").textContent = "🎰 Zatáhnout za páku";
+});
+
 // ───── 3. Opening a window ─────
 
 async function tapDoor(door, day) {
@@ -339,7 +479,12 @@ async function tapDoor(door, day) {
     else toast(`Okénko ${day} se otevře ${day}. prosince.`);
     return;
   }
-  if (status === "open") { showReveal(day, false); return; }
+  if (status === "open") {
+    // Window 24 is the way back to the slot machine if it hasn't been played yet.
+    if (day === 24 && state.bonus && state.bonus.ready) openSlot();
+    else showReveal(day, false);
+    return;
+  }
 
   // Ready: ask the database (it checks the date), then swing the door open.
   door.classList.add("busy");
@@ -366,7 +511,11 @@ async function tapDoor(door, day) {
     // Day 31: children first see what the last window held (and the 2× coin, if used),
     // the finale with the whole month's total follows when they close it. Dana goes straight to her finale.
     if (day === 31 && !isChildLike()) showFinale();
-    else { finaleNext = day === 31; showReveal(day, true); }
+    else {
+      finaleNext = day === 31;
+      slotNext = day === 24 && Boolean(data.bonus_ready);
+      showReveal(day, true);
+    }
   }, 750);
 }
 
@@ -382,6 +531,8 @@ function showReveal(day, fresh) {
       <p class="reveal-label">${fresh ? "Dnes získáváš" : "V tomhle okénku bylo"}</p>
       <p class="reveal-amount ${w.amount >= 250 ? "jackpot" : ""}">${kc(w.amount)}</p>
       ${w.doubled ? `<p class="reveal-note reveal-double">Zlatý peníz zdvojnásobil ${kc(base)} na ${kc(w.amount)}! 🪙</p>` : ""}
+      ${day === 24 && state.bonus && state.bonus.amount
+        ? `<p class="reveal-note reveal-double">+ ${kc(state.bonus.amount)} z vánočního automatu 🎰</p>` : ""}
       <p class="reveal-total">Celkem máš ${kc(state.total)}</p>
       ${base === 500 ? '<p class="reveal-note">Hlavní výhra! 🎉</p>' : ""}
       ${base === 1 ? '<p class="reveal-note">Aspoň korunka do prasátka 🐷</p>' : ""}`;
@@ -421,6 +572,7 @@ document.getElementById("reveal-close").addEventListener("click", () => {
 // However the reveal is closed (button or Esc), the last window's finale follows.
 revealDialog.addEventListener("close", () => {
   if (finaleNext) { finaleNext = false; showFinale(); }
+  if (slotNext) { slotNext = false; openSlot(); }
 });
 document.getElementById("finale-close").addEventListener("click", () => {
   document.getElementById("finale").hidden = true;

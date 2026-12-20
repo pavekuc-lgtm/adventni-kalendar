@@ -183,6 +183,32 @@
     </div>
   </dialog>
 
+  <!-- The Christmas slot machine (children, after window 24). -->
+  <dialog id="slot" class="panel slot-panel">
+    <p class="slot-lights" aria-hidden="true">✦ ✦ ✦ ✦ ✦ ✦ ✦</p>
+    <h3>Vánoční automat</h3>
+    <p class="slot-sub">Hraješ o příspěvek na počítač nebo mobil</p>
+    <div class="slot-machine">
+      <div class="slot-reels">
+        <div class="reel"><div class="strip"></div></div>
+        <div class="reel"><div class="strip"></div></div>
+        <div class="reel"><div class="strip"></div></div>
+      </div>
+      <div class="slot-multi">
+        <span class="slot-multi-label">Násobič</span>
+        <div class="reel reel-multi"><div class="strip"></div></div>
+      </div>
+    </div>
+    <p class="slot-amount" id="slot-amount">0 Kč</p>
+    <p class="slot-note" id="slot-note">Zatáhni za páku a uvidíš!</p>
+    <p class="slot-tokens" id="slot-tokens"></p>
+    <div class="row end">
+      <button class="ghost" id="slot-later">Později</button>
+      <button class="cta slot-pull" id="slot-pull">🎰 Zatáhnout za páku</button>
+      <button class="cta" id="slot-done" hidden>Super!</button>
+    </div>
+  </dialog>
+
   <!-- The big finale after window 31. -->
   <div class="finale" id="finale" hidden>
     <div class="finale-inner">
