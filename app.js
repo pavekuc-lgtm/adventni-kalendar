@@ -748,6 +748,7 @@ async function startPuzzle() {
   try { await img.decode(); } catch { toast("Obrázek se nepodařilo načíst.", true); return; }
   puzzleStage.querySelectorAll(".piece").forEach(el => el.remove());
   puzzleBox.classList.remove("solved");
+  document.getElementById("puzzle-board").style.backgroundImage = "";
   document.querySelector(".puzzle-head").textContent = "Přetáhni dílky na správné místo";
   document.getElementById("puzzle-done").hidden = true;
   puzzle = { img, edges: makeEdges(), pieces: [] };
@@ -818,7 +819,13 @@ async function puzzleSolved() {
 function showPuzzleDone(found, fresh) {
   puzzleBox.classList.add("solved");
   document.querySelector(".puzzle-head").textContent = "Tvůj obrázek";
-  puzzle.pieces.forEach(p => drawPiece(p, puzzle.g));
+  // The finished picture is shown whole, without the hairline seams between pieces.
+  const board = document.getElementById("puzzle-board"), img = puzzle.img;
+  const side = Math.min(img.naturalWidth, img.naturalHeight), w = puzzle.g.size;
+  board.style.backgroundImage = `url("${img.src}")`;
+  board.style.backgroundSize = `${w * img.naturalWidth / side}px ${w * img.naturalHeight / side}px`;
+  board.style.backgroundPosition = "center";
+  puzzle.pieces.forEach(p => { p.el.hidden = true; });
   document.getElementById("puzzle-done-title").textContent = fresh ? "Složeno! 🎉" : "Tvůj obrázek";
   document.getElementById("puzzle-found").textContent = found || "";
   document.getElementById("puzzle-done").hidden = false;
