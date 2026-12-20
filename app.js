@@ -333,8 +333,15 @@ wheelSpinButton.addEventListener("click", async () => {
 
 const slotDialog = document.getElementById("slot");
 // The winning symbol: a computer and a phone in one picture (the prize is for either).
-const DEVICES = '<img class="slot-devices" src="images/devices.svg" alt="počítač nebo mobil">';
-const SYMBOLS = [DEVICES, "🎄", "⭐", "🎁", "🔔", "🍪"];
+// What the child plays for: a prize of their own (state.bonus.prize/icon), or "a computer or a phone".
+const PRIZE_ICONS = { devices: "devices.svg", computer: "computer.svg", laptop: "laptop.svg" };
+let DEVICES = "", SYMBOLS = [];
+function prizeName() { return (state.bonus && state.bonus.prize) || "počítač nebo mobil"; }
+function setPrize() {
+  const icon = PRIZE_ICONS[state.bonus && state.bonus.icon] || PRIZE_ICONS.devices;
+  DEVICES = `<img class="slot-devices" src="images/${icon}" alt="${prizeName()}">`;
+  SYMBOLS = [DEVICES, "🎄", "⭐", "🎁", "🔔", "🍪"];
+}
 const MULTIPLIERS = [1, 2, 5, 10];
 const SYMBOL_H = 1;       // reels are measured in "symbols": the strip moves by whole symbols
 let slotPlay = null;      // { steps, amount, total } from the database
@@ -381,6 +388,8 @@ function updateTokens() {
 }
 
 function openSlot() {
+  setPrize();
+  document.getElementById("slot-sub").textContent = `Hraješ o příspěvek na ${prizeName()}`;
   slotPlay = null; slotStep = 0; slotAmount = 0; slotBusy = false;
   slotDialog.querySelectorAll(".confetti").forEach(c => c.remove());
   slotDialog.classList.remove("jackpot");
@@ -391,7 +400,6 @@ function openSlot() {
   document.getElementById("slot-pull").hidden = false;
   document.getElementById("slot-pull").disabled = false;
   document.getElementById("slot-done").hidden = true;
-  document.getElementById("slot-later").hidden = false;
   updateTokens();
   slotDialog.showModal();
 }
@@ -402,7 +410,6 @@ async function pullLever() {
   slotBusy = true;
   const button = document.getElementById("slot-pull");
   button.disabled = true;
-  document.getElementById("slot-later").hidden = true;
   const note = document.getElementById("slot-note");
   const amountBox = document.getElementById("slot-amount");
 
@@ -454,11 +461,22 @@ async function pullLever() {
 
 document.getElementById("slot-pull").addEventListener("click", pullLever);
 document.getElementById("slot-done").addEventListener("click", () => slotDialog.close());
-document.getElementById("slot-later").addEventListener("click", () => slotDialog.close());
 slotDialog.addEventListener("cancel", event => {
-  // Escape only closes the machine before the first pull or after the last one.
-  if (slotBusy || (slotPlay && slotStep < slotPlay.steps.length)) event.preventDefault();
+  // Escape only closes the machine once the game is over.
+  if (!slotPlay || slotStep < slotPlay.steps.length) event.preventDefault();
 });
+
+// Christmas Eve greeting shown first; its button opens the machine.
+const slotIntro = document.getElementById("slot-intro");
+function openSlotIntro() {
+  document.getElementById("slot-intro-title").textContent = `Veselé Vánoce, ${state.vocative}!`;
+  const prize = document.getElementById("slot-intro-prize");
+  if (state.bonus && state.bonus.prize) prize.innerHTML = `<strong>${escapeHtml(state.bonus.prize)}</strong>`;
+  else prize.innerHTML = "elektroniku, <strong>počítač nebo mobil</strong>, podle toho, co si vybereš";
+  slotIntro.showModal();
+}
+slotIntro.addEventListener("cancel", event => event.preventDefault());
+document.getElementById("slot-intro-go").addEventListener("click", () => { slotIntro.close(); openSlot(); });
 slotDialog.addEventListener("close", () => {
   document.getElementById("slot-pull").textContent = "🎰 Zatáhnout za páku";
 });
@@ -481,7 +499,7 @@ async function tapDoor(door, day) {
   }
   if (status === "open") {
     // Window 24 is the way back to the slot machine if it hasn't been played yet.
-    if (day === 24 && state.bonus && state.bonus.ready) openSlot();
+    if (day === 24 && state.bonus && state.bonus.ready) openSlotIntro();
     else showReveal(day, false);
     return;
   }
@@ -572,7 +590,7 @@ document.getElementById("reveal-close").addEventListener("click", () => {
 // However the reveal is closed (button or Esc), the last window's finale follows.
 revealDialog.addEventListener("close", () => {
   if (finaleNext) { finaleNext = false; showFinale(); }
-  if (slotNext) { slotNext = false; openSlot(); }
+  if (slotNext) { slotNext = false; openSlotIntro(); }
 });
 document.getElementById("finale-close").addEventListener("click", () => {
   document.getElementById("finale").hidden = true;

@@ -201,6 +201,16 @@ h1 {
 .slot-panel .ghost { color: #fff3d6; border-color: #fff3d6; }
 .slot-panel.jackpot .slot-amount { animation: jackpot 0.8s ease-in-out 4; text-shadow: 0 0 24px rgba(255, 220, 120, 0.9); }
 @keyframes jackpot { 50% { transform: scale(1.12); } }
+.slot-intro p { line-height: 1.45; margin: 8px 0; }
+.slot-intro strong { color: #f4c95d; }
+.slot-intro .slot-intro-icon { font-size: 52px; margin: 4px 0 0; line-height: 1; }
+.slot-panel .row.end { justify-content: center; }
+@media (max-width: 600px) {
+  .panel.slot-panel { padding: 14px 12px; }
+  .slot-sub { margin: 0 0 8px; font-size: 14px; }
+  .slot-amount { margin-top: 8px; }
+  .slot-note { font-size: 16px; }
+}
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;

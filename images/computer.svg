@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+  <!-- A desktop computer: monitor, stand and keyboard. -->
+  <rect x="12" y="6" width="96" height="62" rx="6" fill="#3a4a5c"/>
+  <rect x="18" y="12" width="84" height="48" rx="2" fill="#7fc4ef"/>
+  <path d="M28 54 L48 32 L62 46 L72 38 L92 54 Z" fill="#4a9fd4"/>
+  <circle cx="84" cy="24" r="5" fill="#ffe08a"/>
+  <path d="M52 68 H68 L72 80 H48 Z" fill="#6d7a87"/>
+  <rect x="38" y="79" width="44" height="4" rx="2" fill="#9aa7b4"/>
+  <rect x="20" y="87" width="80" height="10" rx="3" fill="#9aa7b4"/>
+  <path d="M26 90 H94 M26 94 H94" stroke="#6d7a87" stroke-width="1.4" stroke-dasharray="4 2"/>
+</svg>
