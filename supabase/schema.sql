@@ -50,6 +50,10 @@ create table if not exists bonus_steps (
   value int  not null,
   note  text not null default ''
 );
+-- who: the child's name for a sequence of their own; '' = everyone else.
+alter table bonus_steps add column if not exists who text not null default '';
+alter table bonus_steps drop constraint if exists bonus_steps_pkey;
+create unique index if not exists bonus_steps_who_step on bonus_steps (who, step);
 alter table family add column if not exists bonus_amount int;     -- null = not played yet
 alter table family add column if not exists bonus_at timestamptz;
 
@@ -145,13 +149,19 @@ language sql stable security definer set search_path = public as $$
          + coalesce(m.bonus_amount, 0);
 $$;
 
+-- Whose sequence of the slot machine this person plays: their own, if there is one.
+create or replace function bonus_who(m family) returns text
+language sql stable security definer set search_path = public as $$
+  select case when exists (select 1 from bonus_steps where who = m.name) then m.name else '' end;
+$$;
+
 -- May this person play the slot machine now? Children only, once window 24 is open.
 create or replace function bonus_ready(m family) returns boolean
 language sql stable security definer set search_path = public as $$
   select view_role(m) <> 'dana'
      and m.bonus_amount is null
      and exists (select 1 from windows where email = m.email and day = 24 and opened_at is not null)
-     and exists (select 1 from bonus_steps);
+     and exists (select 1 from bonus_steps where who = bonus_who(m));
 $$;
 
 -- Which window number is "today"? null outside 1–31 December 2026.
@@ -374,15 +384,16 @@ declare
   m family := me();
   amount int := 0;
   s bonus_steps;
+  mine text := bonus_who(m);
 begin
   if not bonus_ready(m) then raise exception 'bonus_not_ready'; end if;
-  for s in select * from bonus_steps order by step loop
+  for s in select * from bonus_steps where who = mine order by step loop
     amount := case s.kind when 'reels' then amount + s.value else amount * s.value end;
   end loop;
   update family set bonus_amount = amount, bonus_at = now() where email = m.email;
   return json_build_object(
     'steps',  (select json_agg(json_build_object('kind', kind, 'value', value, 'note', note) order by step)
-                 from bonus_steps),
+                 from bonus_steps where who = mine),
     'amount', amount,
     'total',  total_for((select f from family f where f.email = m.email)));
 end $$;
@@ -427,7 +438,7 @@ end $$;
 revoke execute on function me(), today_for(family), view_role(family), day_for(date), won(windows),
   draw_one_plan(), draw_prizes(boolean), only_family_signup(), get_state(), open_window(int, boolean),
   set_test_date(date), set_test_view(text), reset_my_windows(), overview(),
-  spin_wheel(), total_for(family), bonus_ready(family), play_bonus()
+  spin_wheel(), total_for(family), bonus_ready(family), bonus_who(family), play_bonus()
   from public, anon, authenticated;
 grant execute on function get_state(), open_window(int, boolean), set_test_date(date),
   set_test_view(text), reset_my_windows(), overview(), spin_wheel(), play_bonus() to authenticated;
