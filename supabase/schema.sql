@@ -62,7 +62,7 @@ alter table family add column if not exists bonus_icon text;
 alter table family add column if not exists bonus_at timestamptz;
 
 -- Dana's Christmas Eve puzzle: after window 24 she puts a picture together
--- from 9 pieces; the picture shows what to look for at home. The picture and
+-- from 16 pieces; the picture shows what to look for at home. The picture and
 -- the texts are set in the private setup file, so they stay a surprise.
 create table if not exists dana_puzzle (
   id      int  primary key default 1 check (id = 1),
