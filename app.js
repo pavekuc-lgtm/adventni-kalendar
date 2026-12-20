@@ -610,10 +610,11 @@ document.getElementById("finale-close").addEventListener("click", () => {
 
 
 // ───── 3d. Dana's Christmas Eve puzzle ─────
-// After window 24 Dana gets a greeting, then puts a picture together from 9
+// After window 24 Dana gets a greeting, then puts a picture together from 16
 // jigsaw pieces of different shapes. The picture (from the database) shows
 // what to look for at home; the text shown at the end comes from there too.
 
+const PUZZLE_N = 4;   // 4 × 4 = 16 pieces
 const puzzleIntro = document.getElementById("puzzle-intro");
 const puzzleBox = document.getElementById("puzzle");
 const puzzleStage = document.getElementById("puzzle-stage");
@@ -632,8 +633,9 @@ function makeEdges() {
   const edge = () => ({ out: Math.random() < 0.5 ? 1 : -1,
                         at: 0.5 + (Math.random() - 0.5) * 0.14,
                         size: 0.17 + Math.random() * 0.07 });
-  const h = [0, 1].map(() => [0, 1, 2].map(edge));   // below rows 0 and 1
-  const v = [0, 1, 2].map(() => [0, 1].map(edge));   // right of columns 0 and 1
+  const span = n => Array.from({ length: n }, (_, i) => i);
+  const h = span(PUZZLE_N - 1).map(() => span(PUZZLE_N).map(edge));   // below each row but the last
+  const v = span(PUZZLE_N).map(() => span(PUZZLE_N - 1).map(edge));   // right of each column but the last
   return { h, v };
 }
 
@@ -656,8 +658,8 @@ function piecePath(r, c, cell, tab) {
   const x = tab, y = tab, s = cell;
   path.moveTo(x, y);
   edgeTo(path, x, y, x + s, y, r > 0 ? h[r - 1][c] : null, -1);         // top
-  edgeTo(path, x + s, y, x + s, y + s, c < 2 ? v[r][c] : null, 1);       // right
-  edgeTo(path, x + s, y + s, x, y + s, r < 2 ? h[r][c] : null, 1, true);  // bottom
+  edgeTo(path, x + s, y, x + s, y + s, c < PUZZLE_N - 1 ? v[r][c] : null, 1);       // right
+  edgeTo(path, x + s, y + s, x, y + s, r < PUZZLE_N - 1 ? h[r][c] : null, 1, true);  // bottom
   edgeTo(path, x, y + s, x, y, c > 0 ? v[r][c - 1] : null, -1, true);     // left
   path.closePath();
   return path;
@@ -667,7 +669,7 @@ function puzzleGeometry() {
   const W = puzzleStage.clientWidth, H = puzzleStage.clientHeight;
   const wide = W > H * 1.1;
   const size = Math.floor(wide ? Math.min(H * 0.86, W * 0.5, 560) : Math.min(W * 0.86, H * 0.5, 480));
-  const cell = size / 3, tab = Math.ceil(cell * 0.26), piece = Math.ceil(cell + 2 * tab);
+  const cell = size / PUZZLE_N, tab = Math.ceil(cell * 0.26), piece = Math.ceil(cell + 2 * tab);
   const left = wide ? Math.round(W * 0.04) : Math.round((W - size) / 2);
   const top = wide ? Math.round((H - size) / 2) : 8;
   // Where loose pieces lie: beside the board (landscape) or below it (portrait).
@@ -677,8 +679,8 @@ function puzzleGeometry() {
 }
 
 function trayScale(g) {
-  // Small enough that 9 loose pieces fit the tray in a loose grid.
-  const cols = 3, rows = 3;
+  // Small enough that all loose pieces fit the tray in a loose grid.
+  const cols = PUZZLE_N, rows = PUZZLE_N;
   return Math.max(0.45, Math.min(1, g.tray.w / cols / g.piece * 1.05, g.tray.h / rows / g.piece * 1.1));
 }
 
@@ -715,7 +717,7 @@ function scatter(g) {
   const loose = puzzle.pieces.filter(p => !p.placed).sort(() => Math.random() - 0.5);
   const s = trayScale(g), seen = g.piece * s, off = (g.piece - seen) / 2;
   const cols = Math.max(1, Math.floor(g.tray.w / (seen * 0.92)));
-  const rows = Math.ceil(9 / cols);
+  const rows = Math.ceil(PUZZLE_N * PUZZLE_N / cols);
   const stepX = (g.tray.w - seen) / Math.max(1, cols - 1), stepY = (g.tray.h - seen) / Math.max(1, rows - 1);
   loose.forEach((p, i) => {
     const col = i % cols, row = Math.floor(i / cols);
@@ -749,7 +751,7 @@ async function startPuzzle() {
   document.querySelector(".puzzle-head").textContent = "Přetáhni dílky na správné místo";
   document.getElementById("puzzle-done").hidden = true;
   puzzle = { img, edges: makeEdges(), pieces: [] };
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+  for (let r = 0; r < PUZZLE_N; r++) for (let c = 0; c < PUZZLE_N; c++) {
     const el = document.createElement("canvas");
     el.className = "piece";
     puzzleStage.append(el);

@@ -7,7 +7,7 @@ výhra v tom okénku se zdvojnásobí. Jde použít jen jednou za měsíc.
 Dana má místo peníze kolo štěstí: jednou za měsíc si vytočí jednu z činností, které jí rodina daruje.
 Texty na kole jsou jen v databázi (tabulka `wheel_items`), ne v tomhle repozitáři.
 Děti po otevření okénka 24 hrají vánoční automat. Jak dopadne, je jen v databázi (tabulka `bonus_steps`).
-Dana po otevření okénka 24 skládá obrázek z 9 dílků. Obrázek a text po složení jsou jen v databázi (tabulka `dana_puzzle`).
+Dana po otevření okénka 24 skládá obrázek z 16 dílků. Obrázek a text po složení jsou jen v databázi (tabulka `dana_puzzle`).
 
 Stejná technika jako Lunch coach: čisté HTML, CSS a JavaScript, data a přihlášení v Supabase, web na Netlify.
 
