@@ -471,7 +471,9 @@ body.no-scroll { overflow: hidden; }
   background: var(--panel); color: var(--panel-ink);
   padding: 22px; width: min(92vw, 440px);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
+  /* Never taller than the screen: long panels scroll inside instead of being cut off. */
+  max-height: calc(100dvh - 24px); overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 .panel::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); }
 .panel h3 { margin: 0 0 8px; font-size: 22px; }
@@ -516,12 +518,24 @@ body.no-scroll { overflow: hidden; }
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 .overview { width: 100%; border-collapse: collapse; font-size: 15px; }
+/* The tester panel on a phone: tighter, and the Done button always visible at the bottom. */
+#tester .tester-done {
+  position: sticky; bottom: -22px; margin: 12px -22px -22px; padding: 12px 22px;
+  background: var(--panel); box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.08);
+}
+@media (max-width: 600px) {
+  #tester { padding: 16px; }
+  #tester .tester-done { bottom: -16px; margin: 10px -16px -16px; padding: 10px 16px; }
+  #tester label { margin-top: 8px; }
+  #tester .row { flex-wrap: wrap; }
+  .overview { font-size: 13px; }
+}
 .overview th, .overview td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e5e5e5; }
 
 .tester-button {
   position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom));
   width: 52px; height: 52px; border-radius: 50%; border: none;
-  background: var(--gold); font-size: 24px; z-index: 5;
+  background: var(--gold); font-size: 24px; z-index: 30;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
@@ -592,4 +606,12 @@ body.no-scroll { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .flake, .sparkle, .icicle i, .tree-star, .baubles circle, .door.ready .front, .coin-spin { animation: none; }
+}
+
+/* Very narrow phones (320 px): the corner wraps instead of pushing the page wider than the screen. */
+@media (max-width: 359px) {
+  .header { gap: 6px; }
+  .corner { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .total { padding: 6px 10px; }
+  .total-label { font-size: 10px; }
 }
