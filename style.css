@@ -203,6 +203,7 @@ h1 {
 @keyframes jackpot { 50% { transform: scale(1.12); } }
 .slot-intro p { line-height: 1.45; margin: 8px 0; }
 .slot-intro strong { color: #f4c95d; }
+.slot-intro .puzzle-tip { font-size: 14px; opacity: 0.85; }
 .slot-intro .slot-intro-icon { font-size: 52px; margin: 4px 0 0; line-height: 1; }
 .slot-panel .row.end { justify-content: center; }
 @media (max-width: 600px) {
