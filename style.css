@@ -212,6 +212,43 @@ h1 {
   .slot-note { font-size: 16px; }
 }
 
+/* Dana's Christmas Eve puzzle. */
+.puzzle {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column;
+  background: linear-gradient(#3d0b12, #1d0508); color: #fff3d6;
+}
+.puzzle-head {
+  margin: 0; padding: max(10px, env(safe-area-inset-top)) 12px 6px; text-align: center;
+  font-family: "Mountains of Christmas", "Outfit", cursive; font-size: 26px; color: #f4c95d;
+}
+.puzzle-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; }
+.puzzle-board {
+  position: absolute; border-radius: 6px;
+  background:
+    linear-gradient(rgba(244, 201, 93, 0.25) 1px, transparent 1px) 0 0 / 33.333% 33.333%,
+    linear-gradient(90deg, rgba(244, 201, 93, 0.25) 1px, transparent 1px) 0 0 / 33.333% 33.333%,
+    rgba(255, 243, 214, 0.06);
+  outline: 2px dashed rgba(244, 201, 93, 0.6); outline-offset: 2px;
+}
+.piece {
+  position: absolute; cursor: grab; touch-action: none; transform-origin: center;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+  transition: transform 0.15s ease;
+}
+.piece.dragging { cursor: grabbing; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6)); transition: none; }
+.piece.placed { filter: none; cursor: default; }
+.puzzle.solved .piece { filter: none; }
+.puzzle.solved .puzzle-board { outline-color: #f4c95d; box-shadow: 0 0 30px rgba(244, 201, 93, 0.7); }
+.puzzle .puzzle-done {
+  position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(92vw, 460px); text-align: center; z-index: 60;
+  background: linear-gradient(#3d0b12, #1d0508); color: #fff3d6; border: 3px solid #d9a441;
+}
+.puzzle-done h3 { margin: 0; color: #f4c95d; font-family: "Mountains of Christmas", "Outfit", cursive; font-size: 30px; }
+.puzzle-found { font-size: 19px; line-height: 1.4; margin: 8px 0; }
+.puzzle-done .row.end { justify-content: center; }
+body.no-scroll { overflow: hidden; }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;

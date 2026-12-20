@@ -196,6 +196,30 @@
     </div>
   </dialog>
 
+  <!-- Christmas Eve for Dana: a greeting, then a picture puzzle. -->
+  <dialog id="puzzle-intro" class="panel slot-panel slot-intro">
+    <p class="slot-lights" aria-hidden="true">✦ ✦ ✦ ✦ ✦ ✦ ✦</p>
+    <p class="slot-intro-icon" aria-hidden="true">🎁</p>
+    <h3 id="puzzle-intro-title">Veselé Vánoce!</h3>
+    <p>Dnes je Štědrý den, a tak na Tebe kromě přání v okénku čeká ještě <strong>jeden dárek navíc</strong>.</p>
+    <p>Ale nebudeš to mít tak jednoduché… 😉 Dárek je někde schovaný a nejdřív musíš zjistit, co vlastně hledáš. <strong>Slož obrázek z 9 dílků</strong> a uvidíš.</p>
+    <div class="row end">
+      <button class="cta" id="puzzle-intro-go">🧩 Jdu skládat!</button>
+    </div>
+  </dialog>
+
+  <div class="puzzle" id="puzzle" hidden>
+    <p class="puzzle-head">Přetáhni dílky na správné místo</p>
+    <div class="puzzle-stage" id="puzzle-stage">
+      <div class="puzzle-board" id="puzzle-board"></div>
+    </div>
+    <div class="puzzle-done panel" id="puzzle-done" hidden>
+      <h3 id="puzzle-done-title">Složeno! 🎉</h3>
+      <p class="puzzle-found" id="puzzle-found"></p>
+      <div class="row end"><button class="cta" id="puzzle-close">Zavřít</button></div>
+    </div>
+  </div>
+
   <dialog id="slot" class="panel slot-panel">
     <p class="slot-lights" aria-hidden="true">✦ ✦ ✦ ✦ ✦ ✦ ✦</p>
     <h3>Vánoční automat</h3>

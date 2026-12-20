@@ -61,6 +61,16 @@ alter table family add column if not exists bonus_prize text;
 alter table family add column if not exists bonus_icon text;
 alter table family add column if not exists bonus_at timestamptz;
 
+-- Dana's Christmas Eve puzzle: after window 24 she puts a picture together
+-- from 9 pieces; the picture shows what to look for at home. The picture and
+-- the texts are set in the private setup file, so they stay a surprise.
+create table if not exists dana_puzzle (
+  id      int  primary key default 1 check (id = 1),
+  image   text not null,                -- data: URL of the picture
+  found   text not null default ''      -- shown once the picture is complete
+);
+alter table family add column if not exists puzzle_at timestamptz;   -- null = not solved yet
+
 -- One row = one window of one person. Children (and the tester) have an
 -- amount; Dana's rows have none, her windows show a wish instead.
 create table if not exists windows (
@@ -96,7 +106,8 @@ alter table wishes       enable row level security;
 alter table special_days enable row level security;
 alter table wheel_items  enable row level security;
 alter table bonus_steps  enable row level security;
-revoke all on family, windows, wishes, special_days, wheel_items, bonus_steps from anon, authenticated;
+alter table dana_puzzle enable row level security;
+revoke all on family, windows, wishes, special_days, wheel_items, bonus_steps, dana_puzzle from anon, authenticated;
 
 -- ─────────────────────── Only family may sign up ───────────────────────
 
@@ -288,6 +299,7 @@ begin
     'total',     total_for(m),
     'bonus',     json_build_object('ready', bonus_ready(m), 'amount', m.bonus_amount,
                                    'prize', m.bonus_prize, 'icon', m.bonus_icon),
+    'puzzle',    json_build_object('ready', puzzle_ready(m), 'solved', m.puzzle_at is not null),
     'windows',   (select coalesce(json_agg(json_build_object(
                      'day',    w.day,
                      'opened', w.opened_at is not null,
@@ -347,7 +359,8 @@ begin
     'double_used', (select double_used from family where email = m.email),
     'wish',   case when view_role(m) = 'dana' then (select text from wishes where day = w.day) end,
     'total',  total_for((select f from family f where f.email = m.email)),
-    'bonus_ready', bonus_ready((select f from family f where f.email = m.email))
+    'bonus_ready', bonus_ready((select f from family f where f.email = m.email)),
+    'puzzle_ready', puzzle_ready((select f from family f where f.email = m.email))
   );
 end $$;
 
@@ -377,7 +390,36 @@ begin
   if m.role <> 'tester' then raise exception 'only_tester'; end if;
   update windows set opened_at = null, doubled = false where email = m.email;
   update family set double_used = false, wheel_item = null, wheel_at = null,
-                    bonus_amount = null, bonus_at = null where email = m.email;
+                    bonus_amount = null, bonus_at = null, puzzle_at = null where email = m.email;
+end $$;
+
+-- Dana: may she do the Christmas Eve puzzle? Once window 24 is open.
+create or replace function puzzle_ready(m family) returns boolean
+language sql stable security definer set search_path = public as $$
+  select view_role(m) = 'dana'
+     and exists (select 1 from windows where email = m.email and day = 24 and opened_at is not null)
+     and exists (select 1 from dana_puzzle);
+$$;
+
+-- Dana: the puzzle picture (and, once solved, what it means).
+create or replace function get_puzzle() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare m family := me(); p dana_puzzle;
+begin
+  if not puzzle_ready(m) then raise exception 'puzzle_not_ready'; end if;
+  select * into p from dana_puzzle;
+  return json_build_object('image', p.image, 'solved', m.puzzle_at is not null,
+                           'found', case when m.puzzle_at is not null then p.found end);
+end $$;
+
+-- Dana: the picture is complete. Saves it and returns what to look for.
+create or replace function solve_puzzle() returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare m family := me();
+begin
+  if not puzzle_ready(m) then raise exception 'puzzle_not_ready'; end if;
+  update family set puzzle_at = coalesce(puzzle_at, now()) where email = m.email;
+  return json_build_object('found', (select d.found from dana_puzzle d));
 end $$;
 
 -- Children: play the Christmas slot machine (once, after opening window 24).
@@ -432,6 +474,7 @@ begin
             'opened', (select count(*) from windows w where w.email = f.email and w.opened_at is not null),
             'total',  total_for(f),
             'bonus',  f.bonus_amount,
+            'puzzle', f.puzzle_at is not null,
             'double_used', f.double_used,
             'wheel', (select i.provider || ': ' || i.text from wheel_items i where i.id = f.wheel_item)
           ) order by (f.role = 'tester'), (f.role = 'dana'), f.name)
@@ -443,10 +486,12 @@ end $$;
 revoke execute on function me(), today_for(family), view_role(family), day_for(date), won(windows),
   draw_one_plan(), draw_prizes(boolean), only_family_signup(), get_state(), open_window(int, boolean),
   set_test_date(date), set_test_view(text), reset_my_windows(), overview(),
-  spin_wheel(), total_for(family), bonus_ready(family), bonus_who(family), play_bonus()
+  spin_wheel(), total_for(family), bonus_ready(family), bonus_who(family), play_bonus(),
+  puzzle_ready(family), get_puzzle(), solve_puzzle()
   from public, anon, authenticated;
 grant execute on function get_state(), open_window(int, boolean), set_test_date(date),
-  set_test_view(text), reset_my_windows(), overview(), spin_wheel(), play_bonus() to authenticated;
+  set_test_view(text), reset_my_windows(), overview(), spin_wheel(), play_bonus(),
+  get_puzzle(), solve_puzzle() to authenticated;
 
 -- Tell the web API (PostgREST) to pick up the new or changed functions right away.
 notify pgrst, 'reload schema';
