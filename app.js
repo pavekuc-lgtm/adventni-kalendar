@@ -11,7 +11,8 @@ let user = null;    // who is signed in (Supabase user), or null
 let state = null;   // what get_state() returned: name, role, today, windows…
 let doubleArmed = false;   // the child tapped the 2× coin; the next window opened counts twice
 let finaleNext = false;
-let slotNext = false;      // open the slot machine after window 24's reveal is closed    // show the finale after the last window's reveal is closed
+let slotNext = false;
+let puzzleNext = false;    // Dana: open the Christmas Eve puzzle after window 24's reveal is closed      // open the slot machine after window 24's reveal is closed    // show the finale after the last window's reveal is closed
 
 const grid = document.getElementById("grid");
 const loginDialog = document.getElementById("login");
@@ -136,6 +137,10 @@ function renderTop() {
   }
   if (state.bonus && state.bonus.ready) {
     const note = "🎰 V okénku 24 na tebe čeká vánoční automat!";
+    text = text ? `${text} ${note}` : note;
+  }
+  if (state.puzzle && state.puzzle.ready && !state.puzzle.solved) {
+    const note = "🧩 V okénku 24 na tebe ještě něco čeká!";
     text = text ? `${text} ${note}` : note;
   }
   if (text) { banner.textContent = text; banner.hidden = false; }
@@ -500,6 +505,7 @@ async function tapDoor(door, day) {
   if (status === "open") {
     // Window 24 is the way back to the slot machine if it hasn't been played yet.
     if (day === 24 && state.bonus && state.bonus.ready) openSlotIntro();
+    else if (day === 24 && state.puzzle && state.puzzle.ready && !state.puzzle.solved) openPuzzleIntro();
     else showReveal(day, false);
     return;
   }
@@ -532,6 +538,8 @@ async function tapDoor(door, day) {
     else {
       finaleNext = day === 31;
       slotNext = day === 24 && Boolean(data.bonus_ready);
+      puzzleNext = day === 24 && Boolean(data.puzzle_ready);
+      if (puzzleNext) state.puzzle = { ready: true, solved: false };
       showReveal(day, true);
     }
   }, 750);
@@ -542,7 +550,10 @@ function showReveal(day, fresh) {
   document.getElementById("reveal-day").textContent = `Okénko ${day}`;
   const body = document.getElementById("reveal-body");
   if (state.role === "dana") {
-    body.innerHTML = `<p class="reveal-symbol">${danaSymbol(day)}</p><p class="wish">${escapeHtml(w.wish || "")}</p>`;
+    body.innerHTML = `<p class="reveal-symbol">${danaSymbol(day)}</p><p class="wish">${escapeHtml(w.wish || "")}</p>` +
+      (day === 24 && state.puzzle && state.puzzle.solved
+        ? `<p><button class="ghost" id="puzzle-again">🧩 Zobrazit obrázek ze skládačky</button></p>` : "");
+    document.getElementById("puzzle-again")?.addEventListener("click", () => { revealDialog.close(); startPuzzle(); });
   } else {
     const base = w.doubled ? w.amount / 2 : w.amount;   // what the window held before the coin
     body.innerHTML = `
@@ -591,10 +602,241 @@ document.getElementById("reveal-close").addEventListener("click", () => {
 revealDialog.addEventListener("close", () => {
   if (finaleNext) { finaleNext = false; showFinale(); }
   if (slotNext) { slotNext = false; openSlotIntro(); }
+  if (puzzleNext) { puzzleNext = false; openPuzzleIntro(); }
 });
 document.getElementById("finale-close").addEventListener("click", () => {
   document.getElementById("finale").hidden = true;
 });
+
+
+// ───── 3d. Dana's Christmas Eve puzzle ─────
+// After window 24 Dana gets a greeting, then puts a picture together from 16
+// jigsaw pieces of different shapes. The picture (from the database) shows
+// what to look for at home; the text shown at the end comes from there too.
+
+const PUZZLE_N = 4;   // 4 × 4 = 16 pieces
+const puzzleIntro = document.getElementById("puzzle-intro");
+const puzzleBox = document.getElementById("puzzle");
+const puzzleStage = document.getElementById("puzzle-stage");
+let puzzle = null;   // { img, edges, pieces: [{ r, c, el, placed }], geometry }
+
+function openPuzzleIntro() {
+  document.getElementById("puzzle-intro-title").textContent = `Veselé Vánoce, ${state.vocative}!`;
+  puzzleIntro.showModal();
+}
+puzzleIntro.addEventListener("cancel", event => event.preventDefault());
+document.getElementById("puzzle-intro-go").addEventListener("click", () => { puzzleIntro.close(); startPuzzle(); });
+
+// Every inner edge gets a knob pointing one way or the other, at a slightly
+// different place and size, so no two pieces have the same shape.
+function makeEdges() {
+  const edge = () => ({ out: Math.random() < 0.5 ? 1 : -1,
+                        at: 0.5 + (Math.random() - 0.5) * 0.14,
+                        size: 0.17 + Math.random() * 0.07 });
+  const span = n => Array.from({ length: n }, (_, i) => i);
+  const h = span(PUZZLE_N - 1).map(() => span(PUZZLE_N).map(edge));   // below each row but the last
+  const v = span(PUZZLE_N).map(() => span(PUZZLE_N - 1).map(edge));   // right of each column but the last
+  return { h, v };
+}
+
+// One side of a piece, from (x0, y0) to (x1, y1). Bottom and left sides are
+// drawn backwards (the outline goes round clockwise), so there the knob's
+// place along the side is mirrored to meet the neighbour exactly.
+function edgeTo(path, x0, y0, x1, y1, e, sign, backwards) {
+  if (!e) { path.lineTo(x1, y1); return; }
+  const L = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / L, dy = (y1 - y0) / L;
+  const nx = dy, ny = -dx, k = e.out * sign, a = backwards ? 1 - e.at : e.at, s = e.size;
+  const p = (u, w) => [x0 + dx * u * L + nx * w * L * k, y0 + dy * u * L + ny * w * L * k];
+  path.lineTo(...p(a - 0.14, 0));
+  path.bezierCurveTo(...p(a - 0.08, 0), ...p(a - 0.20, s), ...p(a, s));
+  path.bezierCurveTo(...p(a + 0.20, s), ...p(a + 0.08, 0), ...p(a + 0.14, 0));
+  path.lineTo(x1, y1);
+}
+
+function piecePath(r, c, cell, tab) {
+  const { h, v } = puzzle.edges, path = new Path2D();
+  const x = tab, y = tab, s = cell;
+  path.moveTo(x, y);
+  edgeTo(path, x, y, x + s, y, r > 0 ? h[r - 1][c] : null, -1);         // top
+  edgeTo(path, x + s, y, x + s, y + s, c < PUZZLE_N - 1 ? v[r][c] : null, 1);       // right
+  edgeTo(path, x + s, y + s, x, y + s, r < PUZZLE_N - 1 ? h[r][c] : null, 1, true);  // bottom
+  edgeTo(path, x, y + s, x, y, c > 0 ? v[r][c - 1] : null, -1, true);     // left
+  path.closePath();
+  return path;
+}
+
+function puzzleGeometry() {
+  const W = puzzleStage.clientWidth, H = puzzleStage.clientHeight;
+  const wide = W > H * 1.1;
+  const size = Math.floor(wide ? Math.min(H * 0.86, W * 0.5, 560) : Math.min(W * 0.86, H * 0.5, 480));
+  const cell = size / PUZZLE_N, tab = Math.ceil(cell * 0.26), piece = Math.ceil(cell + 2 * tab);
+  const left = wide ? Math.round(W * 0.04) : Math.round((W - size) / 2);
+  const top = wide ? Math.round((H - size) / 2) : 8;
+  // Where loose pieces lie: beside the board (landscape) or below it (portrait).
+  const tray = wide ? { x: left + size + 16, y: 8, w: W - left - size - 24, h: H - 16 }
+                    : { x: 6, y: top + size + 14, w: W - 12, h: H - top - size - 20 };
+  return { W, H, size, cell, tab, piece, left, top, tray, wide };
+}
+
+function trayScale(g) {
+  // Small enough that all loose pieces fit the tray in a loose grid.
+  const cols = PUZZLE_N, rows = PUZZLE_N;
+  return Math.max(0.45, Math.min(1, g.tray.w / cols / g.piece * 1.05, g.tray.h / rows / g.piece * 1.1));
+}
+
+function drawPiece(p, g) {
+  const ratio = window.devicePixelRatio || 1;
+  const canvas = p.el;
+  canvas.width = g.piece * ratio; canvas.height = g.piece * ratio;
+  canvas.style.width = canvas.style.height = `${g.piece}px`;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  p.path = piecePath(p.r, p.c, g.cell, g.tab);
+  ctx.save();
+  ctx.clip(p.path);
+  // The picture is cropped to a square in the middle.
+  const img = puzzle.img, side = Math.min(img.naturalWidth, img.naturalHeight);
+  const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+  ctx.drawImage(img, sx, sy, side, side, g.tab - p.c * g.cell, g.tab - p.r * g.cell, g.size, g.size);
+  ctx.restore();
+  // Cut lines show while puzzling; the finished picture is seamless.
+  if (puzzleBox.classList.contains("solved")) return;
+  ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255, 243, 214, 0.75)";
+  ctx.stroke(p.path);
+}
+
+function homeOf(p, g) { return { x: g.left + p.c * g.cell - g.tab, y: g.top + p.r * g.cell - g.tab }; }
+
+function placePiece(p, x, y, scale) {
+  p.x = x; p.y = y; p.scale = scale;
+  p.el.style.left = `${x}px`; p.el.style.top = `${y}px`;
+  p.el.style.transform = `scale(${scale})`;
+}
+
+function scatter(g) {
+  const loose = puzzle.pieces.filter(p => !p.placed).sort(() => Math.random() - 0.5);
+  const s = trayScale(g), seen = g.piece * s, off = (g.piece - seen) / 2;
+  const cols = Math.max(1, Math.floor(g.tray.w / (seen * 0.92)));
+  const rows = Math.ceil(PUZZLE_N * PUZZLE_N / cols);
+  const stepX = (g.tray.w - seen) / Math.max(1, cols - 1), stepY = (g.tray.h - seen) / Math.max(1, rows - 1);
+  loose.forEach((p, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    const jx = (Math.random() - 0.5) * seen * 0.15, jy = (Math.random() - 0.5) * seen * 0.15;
+    const x = g.tray.x + (cols === 1 ? (g.tray.w - seen) / 2 : col * stepX) + jx - off;
+    const y = g.tray.y + (rows === 1 ? 0 : row * Math.min(stepY, seen * 0.95)) + jy - off;
+    placePiece(p, x, y, s);
+  });
+}
+
+function layoutPuzzle() {
+  const g = puzzleGeometry();
+  puzzle.g = g;
+  const board = document.getElementById("puzzle-board");
+  Object.assign(board.style, { left: `${g.left}px`, top: `${g.top}px`, width: `${g.size}px`, height: `${g.size}px` });
+  puzzle.pieces.forEach(p => {
+    drawPiece(p, g);
+    if (p.placed) { const h = homeOf(p, g); placePiece(p, h.x, h.y, 1); }
+  });
+  scatter(g);
+}
+
+async function startPuzzle() {
+  const { data, error } = await rpc("get_puzzle");
+  if (error) { toast(error, true); return; }
+  const img = new Image();
+  img.src = data.image;
+  try { await img.decode(); } catch { toast("Obrázek se nepodařilo načíst.", true); return; }
+  puzzleStage.querySelectorAll(".piece").forEach(el => el.remove());
+  puzzleBox.classList.remove("solved");
+  document.getElementById("puzzle-board").style.backgroundImage = "";
+  document.querySelector(".puzzle-head").textContent = "Přetáhni dílky na správné místo";
+  document.getElementById("puzzle-done").hidden = true;
+  puzzle = { img, edges: makeEdges(), pieces: [] };
+  for (let r = 0; r < PUZZLE_N; r++) for (let c = 0; c < PUZZLE_N; c++) {
+    const el = document.createElement("canvas");
+    el.className = "piece";
+    puzzleStage.append(el);
+    const p = { r, c, el, placed: data.solved };
+    puzzle.pieces.push(p);
+    el.addEventListener("pointerdown", event => grabPiece(event, p));
+  }
+  puzzleBox.hidden = false;
+  document.body.classList.add("no-scroll");
+  layoutPuzzle();
+  if (data.solved) showPuzzleDone(data.found, false);
+}
+
+let topZ = 10;
+function grabPiece(event, p) {
+  if (p.placed || puzzleBox.classList.contains("solved")) return;
+  event.preventDefault();
+  unlockAudio();
+  const g = puzzle.g, el = p.el;
+  el.setPointerCapture(event.pointerId);
+  el.style.zIndex = ++topZ;
+  el.classList.add("dragging");
+  // Picked up pieces grow to their real size around the finger.
+  const startX = event.clientX, startY = event.clientY, baseX = p.x, baseY = p.y;
+  placePiece(p, p.x, p.y, 1);
+  const move = e => placePiece(p, baseX + e.clientX - startX, baseY + e.clientY - startY, 1);
+  const drop = () => {
+    el.removeEventListener("pointermove", move);
+    el.removeEventListener("pointerup", drop);
+    el.removeEventListener("pointercancel", drop);
+    el.classList.remove("dragging");
+    const home = homeOf(p, g);
+    if (Math.hypot(p.x - home.x, p.y - home.y) < g.cell * 0.28) {
+      placePiece(p, home.x, home.y, 1);
+      p.placed = true;
+      el.classList.add("placed");
+      el.style.zIndex = 1;
+      playDing();
+      if (puzzle.pieces.every(q => q.placed)) puzzleSolved();
+      return;
+    }
+    // Keep the piece where it was dropped, inside the screen; in the tray it shrinks again.
+    const x = Math.min(Math.max(p.x, -g.tab), g.W - g.piece + g.tab);
+    const y = Math.min(Math.max(p.y, -g.tab), g.H - g.piece + g.tab);
+    const centre = g.wide ? x + g.piece / 2 > g.tray.x : y + g.piece / 2 > g.tray.y;
+    placePiece(p, x, y, centre ? trayScale(g) : 1);
+  };
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", drop);
+  el.addEventListener("pointercancel", drop);
+}
+
+async function puzzleSolved() {
+  puzzleBox.classList.add("solved");
+  playFanfare();
+  confetti(puzzleBox, 120);
+  const { data, error } = await rpc("solve_puzzle");
+  if (error) { toast(error, true); return; }
+  state.puzzle = { ready: true, solved: true };
+  renderTop();
+  setTimeout(() => showPuzzleDone(data.found, true), 1200);
+}
+
+function showPuzzleDone(found, fresh) {
+  puzzleBox.classList.add("solved");
+  document.querySelector(".puzzle-head").textContent = "Tvůj obrázek";
+  // The finished picture is shown whole, without the hairline seams between pieces.
+  const board = document.getElementById("puzzle-board"), img = puzzle.img;
+  const side = Math.min(img.naturalWidth, img.naturalHeight), w = puzzle.g.size;
+  board.style.backgroundImage = `url("${img.src}")`;
+  board.style.backgroundSize = `${w * img.naturalWidth / side}px ${w * img.naturalHeight / side}px`;
+  board.style.backgroundPosition = "center";
+  puzzle.pieces.forEach(p => { p.el.hidden = true; });
+  document.getElementById("puzzle-done-title").textContent = fresh ? "Složeno! 🎉" : "Tvůj obrázek";
+  document.getElementById("puzzle-found").textContent = found || "";
+  document.getElementById("puzzle-done").hidden = false;
+}
+
+document.getElementById("puzzle-close").addEventListener("click", () => {
+  puzzleBox.hidden = true;
+  document.body.classList.remove("no-scroll");
+  puzzleBox.querySelectorAll(".confetti").forEach(c => c.remove());
+});
+window.addEventListener("resize", () => { if (puzzle && !puzzleBox.hidden) layoutPuzzle(); });
 
 // ───── 4. Loading who you are and your windows ─────
 
@@ -665,7 +907,7 @@ async function loadOverview() {
   table.innerHTML = "<tr><th>Kdo</th><th>Otevřeno</th><th>Celkem</th><th>2× / kolo</th></tr>" + data.map(row =>
     `<tr><td>${row.name}${row.role === "tester" ? " (test)" : ""}</td><td>${row.opened} / 31</td>` +
     `<td>${row.role === "dana" ? "–" : kc(row.total)}</td>` +
-    `<td>${row.role === "dana" ? escapeHtml(row.wheel || "ještě netočila") : row.double_used ? "použit" : "ještě má"}</td></tr>`).join("");
+    `<td>${row.role === "dana" ? escapeHtml(row.wheel || "ještě netočila") + (row.puzzle ? " · 🧩 složeno" : "") : row.double_used ? "použit" : "ještě má"}</td></tr>`).join("");
 }
 
 document.getElementById("tester-button").addEventListener("click", () => {

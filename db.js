@@ -19,6 +19,7 @@ const ERRORS = {
   wheel_closed:"Kolem jde zatočit jen od 1. do 31. prosince 2026.",
   wheel_used: "Kolem už se letos točilo.",
   bonus_not_ready:"Vánoční automat už jsi hrál(a), nebo ještě není otevřené okénko 24.",
+  puzzle_not_ready:"Skládačka se otevře s okénkem 24.",
   wheel_empty:"Na kole zatím nejsou žádná pole.",
 };
 function friendly(error) {
