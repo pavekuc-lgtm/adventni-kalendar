@@ -55,6 +55,10 @@ alter table bonus_steps add column if not exists who text not null default '';
 alter table bonus_steps drop constraint if exists bonus_steps_pkey;
 create unique index if not exists bonus_steps_who_step on bonus_steps (who, step);
 alter table family add column if not exists bonus_amount int;     -- null = not played yet
+-- What this child plays for, e.g. 'MacBook', and its picture: devices | computer | laptop.
+-- null = 'počítač nebo mobil' with the devices picture. Set in the private SQL file.
+alter table family add column if not exists bonus_prize text;
+alter table family add column if not exists bonus_icon text;
 alter table family add column if not exists bonus_at timestamptz;
 
 -- One row = one window of one person. Children (and the tester) have an
@@ -282,7 +286,8 @@ begin
     'test_date', m.test_date,
     'double_used', m.double_used,
     'total',     total_for(m),
-    'bonus',     json_build_object('ready', bonus_ready(m), 'amount', m.bonus_amount),
+    'bonus',     json_build_object('ready', bonus_ready(m), 'amount', m.bonus_amount,
+                                   'prize', m.bonus_prize, 'icon', m.bonus_icon),
     'windows',   (select coalesce(json_agg(json_build_object(
                      'day',    w.day,
                      'opened', w.opened_at is not null,

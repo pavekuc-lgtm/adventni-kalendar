@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+  <!-- A thin silver laptop. -->
+  <rect x="16" y="12" width="88" height="58" rx="6" fill="#c9ced6"/>
+  <rect x="20" y="16" width="80" height="50" rx="2" fill="#1d2533"/>
+  <path d="M20 66 V40 C40 30 60 56 100 34 V66 Z" fill="#8a5cf0" opacity="0.85"/>
+  <path d="M20 66 V50 C44 42 66 64 100 48 V66 Z" fill="#e85d9a" opacity="0.85"/>
+  <path d="M4 72 H116 L110 82 H10 Z" fill="#dfe3e8"/>
+  <path d="M4 72 H116" stroke="#aab1bb" stroke-width="2"/>
+  <rect x="50" y="72" width="20" height="3" rx="1.5" fill="#aab1bb"/>
+</svg>

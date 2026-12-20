@@ -333,8 +333,15 @@ wheelSpinButton.addEventListener("click", async () => {
 
 const slotDialog = document.getElementById("slot");
 // The winning symbol: a computer and a phone in one picture (the prize is for either).
-const DEVICES = '<img class="slot-devices" src="images/devices.svg" alt="počítač nebo mobil">';
-const SYMBOLS = [DEVICES, "🎄", "⭐", "🎁", "🔔", "🍪"];
+// What the child plays for: a prize of their own (state.bonus.prize/icon), or "a computer or a phone".
+const PRIZE_ICONS = { devices: "devices.svg", computer: "computer.svg", laptop: "laptop.svg" };
+let DEVICES = "", SYMBOLS = [];
+function prizeName() { return (state.bonus && state.bonus.prize) || "počítač nebo mobil"; }
+function setPrize() {
+  const icon = PRIZE_ICONS[state.bonus && state.bonus.icon] || PRIZE_ICONS.devices;
+  DEVICES = `<img class="slot-devices" src="images/${icon}" alt="${prizeName()}">`;
+  SYMBOLS = [DEVICES, "🎄", "⭐", "🎁", "🔔", "🍪"];
+}
 const MULTIPLIERS = [1, 2, 5, 10];
 const SYMBOL_H = 1;       // reels are measured in "symbols": the strip moves by whole symbols
 let slotPlay = null;      // { steps, amount, total } from the database
@@ -381,6 +388,8 @@ function updateTokens() {
 }
 
 function openSlot() {
+  setPrize();
+  document.getElementById("slot-sub").textContent = `Hraješ o příspěvek na ${prizeName()}`;
   slotPlay = null; slotStep = 0; slotAmount = 0; slotBusy = false;
   slotDialog.querySelectorAll(".confetti").forEach(c => c.remove());
   slotDialog.classList.remove("jackpot");
@@ -461,6 +470,9 @@ slotDialog.addEventListener("cancel", event => {
 const slotIntro = document.getElementById("slot-intro");
 function openSlotIntro() {
   document.getElementById("slot-intro-title").textContent = `Veselé Vánoce, ${state.vocative}!`;
+  const prize = document.getElementById("slot-intro-prize");
+  if (state.bonus && state.bonus.prize) prize.innerHTML = `<strong>${escapeHtml(state.bonus.prize)}</strong>`;
+  else prize.innerHTML = "elektroniku, <strong>počítač nebo mobil</strong>, podle toho, co si vybereš";
   slotIntro.showModal();
 }
 slotIntro.addEventListener("cancel", event => event.preventDefault());
