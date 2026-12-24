@@ -521,6 +521,9 @@ async function tapDoor(door, day) {
   state.windows[day - 1] = { day, opened: true, amount: data.amount, wish: data.wish, doubled: Boolean(data.doubled) };
   state.total = data.total;
   if (data.doubled || data.double_used) state.double_used = true;
+  // Remember that the slot machine is waiting: if its greeting gets missed,
+  // the banner shows it and tapping window 24 again opens it (no reload needed).
+  if (data.bonus_ready) state.bonus = { ...(state.bonus || {}), ready: true };
   doubleArmed = false;
 
   door.querySelector(".inside").innerHTML = insideOf(day);
